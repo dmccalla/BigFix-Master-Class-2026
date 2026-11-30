@@ -12,8 +12,8 @@ deployment is needed to follow it.
   `uv --version`. uv can download Python 3.12 or newer if needed.
 - Microsoft Edge or Google Chrome. Edge is already on Windows.
 - Microsoft Word and Excel are the preferred and tested applications for
-  opening the Mini Reports and Excel workbooks. LibreOffice and other
-  compatible applications may work, but they have not been fully vetted.
+  opening the Mini Reports and Excel workbooks. The `.docx` files also open in
+  LibreOffice, but the formatting is not quite right.
 
 ## Install
 

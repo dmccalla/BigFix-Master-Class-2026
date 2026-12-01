@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Correct the User Guide setup wording. The launcher installs the required packages on the first launch, and it can create the private environment because uv is installed. Keep the Install uv section about uv.
+
 - Correct the User Guide collection guidance and move it ahead of setup as section 1.3. Remove the Perfmon collector cleanup step, describe the FillDB action that disables logging automatically, and say where the Perfmon files go. Explain uv, the application folder, internet access during setup, and how the reports open in LibreOffice. Add a Results folder figure and recapture the screenshots with Customer_Name as the run name.
 
 - Remove documentation links to records that are no longer in the repository.

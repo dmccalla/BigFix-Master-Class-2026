@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Add a What to collect table to the Client Performance, Perfmon and FillDB sections of the User Guide. Each table names the task to run for that module.
+
 - Restore the heading bookmarks in the User Guide PDF.
 
 - Correct the User Guide setup wording. The launcher installs the required packages on the first launch, and it can create the private environment because uv is installed. Keep the Install uv section about uv.

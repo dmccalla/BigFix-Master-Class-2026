@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Show **Needs Attention** for Client Loop scores of 70 to 89 in the infographic,
+  workbook, and run log.
 - Add a What to collect table to the Client Performance, Perfmon and FillDB sections of the User Guide. Each table names the task to run for that module.
 
 - Restore the heading bookmarks in the User Guide PDF.

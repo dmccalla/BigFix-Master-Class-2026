@@ -10,6 +10,7 @@ import get_loop_health as loop
 import pandas as pd
 from docx import Document
 from docx.oxml.ns import qn
+from openpyxl import load_workbook
 
 PNG_1X1 = (
     b"\x89PNG\r\n\x1a\n"
@@ -81,12 +82,35 @@ def test_loop_chart_names_the_source_id_for_its_raised_finding(
 
     assert captured["kind"] == "loop"
     assert captured["output"] == output
+    assert captured["data"]["status"] == {
+        "cls": "st-attention",
+        "label": "Needs Attention",
+    }
     assert captured["data"]["findings"] == [
         {
             "id": "CLT-01",
             "text": "High. The client loop health score is below 90.",
         }
     ]
+
+
+def test_loop_workbook_uses_the_overall_score_label(tmp_path: Path) -> None:
+    metrics = _sample_loop_metrics()
+    metrics.overall_status = "WARNING"
+    metrics.environment_score = 83
+    output = tmp_path / "loop.xlsx"
+
+    loop.generate_excel(metrics, [], [], output)
+
+    workbook = load_workbook(output, read_only=True)
+    try:
+        summary = dict(
+            workbook["Health Summary"].iter_rows(min_row=2, max_col=2, values_only=True)
+        )
+        assert summary["Overall Status"] == "Needs Attention"
+        assert summary["Average Loop Health Score"] == "83 / 100"
+    finally:
+        workbook.close()
 
 
 def test_loop_word_explains_the_score_before_loop_health(

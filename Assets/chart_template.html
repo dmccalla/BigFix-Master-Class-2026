@@ -450,9 +450,9 @@ function buildLoop(d){
         <div style="font-size: 38px; color: #0B1640; margin-top: 8px;">${srcText(meta)}</div>
         ${findingLead ? `<div style="font-size: 38px; font-weight: 700; color: #C2410C; margin-top: 8px;">${srcText(findingLead)}</div>` : ''}
       </div>
-      ${miniScoreLockup(d.score, scoreColor(d), loopLegendLabel(scoreStatusWord(d)))}
+      ${miniScoreLockup(d.score, scoreColor(d), scoreStatusWord(d))}
     </div>
-    ${miniScoreScale(d.barPct, scoreColor(d), 'Warning')}
+    ${miniScoreScale(d.barPct, scoreColor(d), 'Needs Attention')}
     <div style="height: 1px; background: #E3E9F1; margin-top: 28px;"></div>
 
     <div style="font-size: 38px; font-weight: 700; color: #0C7E88; letter-spacing: 0.08em; margin-top: 30px;">${srcText(d.distLabel || '').toUpperCase()}</div>

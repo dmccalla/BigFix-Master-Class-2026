@@ -640,9 +640,14 @@ def test_what_needs_attention_overflow_copy_matches_design() -> None:
     assert "more in Findings &amp; Recommendations" not in html
 
 
-def test_loop_legend_normalizes_attention_to_warning() -> None:
+def test_loop_score_and_device_legend_use_their_own_labels() -> None:
     html = html_charts._build_html("loop", {}, card_width=960)
+    section = html[
+        html.index("function buildLoop") : html.index("// ---- SCORING SUMMARY")
+    ]
 
+    assert "miniScoreLockup(d.score, scoreColor(d), scoreStatusWord(d))" in section
+    assert "${loopLegendLabel(l.label)}" in section
     assert ".replace(/^Needs Attention\\b/i,'Warning')" in html
 
 
@@ -785,7 +790,7 @@ def test_mini_report_infographics_carry_the_scoring_legend() -> None:
     assert "left:70%" in helpers and "left:90%" in helpers
     assert "0 to 69" in helpers and "70 to 89" in helpers and "90 to 100" in helpers
     for builder, middle in (
-        ("function buildLoop", "'Warning'"),
+        ("function buildLoop", "'Needs Attention'"),
         ("function buildFilldb", "'Needs Attention'"),
         ("function buildPerfmon", "'Needs Attention'"),
     ):

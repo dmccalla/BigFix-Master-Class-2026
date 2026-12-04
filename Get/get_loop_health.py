@@ -3903,6 +3903,14 @@ def loop_findings_line(reasons: list[LoopFindingReason]) -> str:
     return line
 
 
+def _loop_score_status(status: str) -> tuple[str, status_spine.SpineLevel]:
+    return {
+        "HEALTHY": ("st-healthy", status_spine.HEALTHY),
+        "WARNING": ("st-attention", status_spine.NEEDS_ATTENTION),
+        "CRITICAL": ("st-critical", status_spine.CRITICAL),
+    }.get(status.strip().upper(), ("st-notassessed", status_spine.NOT_ASSESSED))
+
+
 def generate_png(
     metrics: ReportMetrics,
     png_output: Path,
@@ -3926,35 +3934,7 @@ def generate_png(
     def fmt_min(value: float) -> str:
         return f"{value:g}"
 
-    # Status -> class/label, score color, and any module finding line.
-    cls, status_label, score_color, finding_impact = {
-        "HEALTHY": (
-            "st-healthy",
-            status_spine.HEALTHY.word,
-            status_spine.HEALTHY.mark,
-            "",
-        ),
-        "WARNING": (
-            "st-attention",
-            status_spine.NEEDS_ATTENTION.word,
-            status_spine.NEEDS_ATTENTION.mark,
-            "High",
-        ),
-        "CRITICAL": (
-            "st-critical",
-            status_spine.CRITICAL.word,
-            status_spine.CRITICAL.mark,
-            "Critical",
-        ),
-    }.get(
-        metrics.overall_status,
-        (
-            "st-attention",
-            status_spine.NOT_ASSESSED.word,
-            status_spine.NOT_ASSESSED.mark,
-            "",
-        ),
-    )
+    status_class, score_level = _loop_score_status(metrics.overall_status)
 
     m_s = format_minutes_seconds
 
@@ -4069,10 +4049,10 @@ def generate_png(
         "findingsLine": loop_findings_line(reasons),
         "findings": findings,
         "score": metrics.environment_score,
-        "scoreColor": score_color,
-        "status": {"cls": cls, "label": status_label},
+        "scoreColor": score_level.mark,
+        "status": {"cls": status_class, "label": score_level.word},
         "barPct": max(0, min(100, metrics.environment_score)),
-        "barColor": score_color,
+        "barColor": score_level.mark,
         "distLabel": f"Loop distribution &middot; {scored_total:,} devices scored",
         "dist": dist,
         "legend": legend,
@@ -4172,10 +4152,11 @@ def generate_excel(
     minimum_analysis_interval: list[MinimumAnalysisInterval] | None = None,
     stamp: str = "",
 ) -> None:
+    _, score_level = _loop_score_status(metrics.overall_status)
     metrics_rows = [
         ("Devices Scored", metrics.score_total_devices),
         ("Devices Reporting", metrics.total_devices),
-        ("Overall Status", metrics.overall_status),
+        ("Overall Status", score_level.word),
         ("Average Loop Health Score", f"{metrics.environment_score} / 100"),
         ("Score Method", metrics.score_driver),
         ("Score Breakdown", metrics.score_breakdown),
@@ -5661,7 +5642,8 @@ def main() -> int:
 
         log.step("Summary")
         log.detail("Devices", metrics.total_devices)
-        log.detail("Status", metrics.overall_status)
+        _, score_level = _loop_score_status(metrics.overall_status)
+        log.detail("Status", score_level.word)
         log.detail("Score", f"{metrics.environment_score} / 100")
         log.detail(
             "Report Dates", f"{metrics.report_start_text} - {metrics.report_end_text}"

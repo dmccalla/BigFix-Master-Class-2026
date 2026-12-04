@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Keep Windows launcher setup and recovery instructions together in the
+  User Guide and place the full build benchmark with its heading. Put the
+  guide first in the documentation index and simplify the input tables.
 - Omit version suffixes from task and analysis names in the User Guide and
   the data collection reference. Say which version to use when the site lists
   more than one. Align the Document Control date format and clarify the large

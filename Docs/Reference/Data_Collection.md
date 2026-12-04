@@ -25,27 +25,44 @@ somewhere else, or under another name, can always be chosen by hand with
 
 Reviews how long clients take to evaluate their content, and why.
 
-| Input | Required | Looks for | Source |
-|---|---|---|---|
-| Client Performance Counters export | Yes | `Client_Loop_*.xml`, `Client_Loop_*.csv`, `*Basic*` | The analysis export from the BigFix console, or the XML written by `Utilities\query_properties.ps1`. Use the **Basic** export. The Advanced export carries extra columns and is not supported. |
-| Report Start Date and End Date | Yes | Entered on step 2 | The period the collection covers. |
-| Top 10 slowest evaluations | No | `*top10-query-results*.csv`, `*top10*.csv`, `*top10*.txt`, `*top10*.xml`, and evaluation-time exports | The session relevance query in `Utilities\query_properties.ps1`, or its console export. Adds the Top 10 Most Expensive Evaluations table. |
-| UDP notifications | No | `*udp-notification*.csv`, `*udp_notification*.csv`, the `.xml` forms, `*udp-ping*.csv`, `*receiving*udp*.csv` | The same script. Adds UDP coverage by relay and by subnet, and the Command Polling Review. |
-| `Deployment_Information` folder | Yes | A folder named `Deployment_Information` | The Collect Deployment Information task on the root server. The module reads `General_Info`, `Content_Info`, `Operator_Info`, `Action_Info` and `Client_Settings_Info` (the `.xml` capture is preferred and the `.log` is the fallback). Adds the Contributing Factors and Evaluation Frequency sections. Evaluation Frequency reads the active property intervals from `Property_Info`. |
+| Input | Required | Source |
+|---|---|---|
+| Client Performance Counters export | Yes | The analysis export from the BigFix console, or the XML written by `Utilities\query_properties.ps1`. Use the **Basic** export. The Advanced export carries extra columns and is not supported. |
+| Report Start Date and End Date | Yes | The period the collection covers. |
+| Top 10 slowest evaluations | No | The session relevance query in `Utilities\query_properties.ps1`, or its console export. Adds the Top 10 Most Expensive Evaluations table. |
+| UDP notifications | No | The same script. Adds UDP coverage by relay and by subnet, and the Command Polling Review. |
+| `Deployment_Information` folder | Yes | The Collect Deployment Information task on the root server. The module reads `General_Info`, `Content_Info`, `Operator_Info`, `Action_Info` and `Client_Settings_Info` (the `.xml` capture is preferred and the `.log` is the fallback). Adds the Contributing Factors and Evaluation Frequency sections. Evaluation Frequency reads the active property intervals from `Property_Info`. |
+
+**File names and input locations**
+
+- **Client Performance Counters export**. `Client_Loop_*.xml`, `Client_Loop_*.csv`, `*Basic*`.
+- **Report Start Date and End Date**. Entered on step 2.
+- **Top 10 slowest evaluations**. `*top10-query-results*.csv`, `*top10*.csv`, `*top10*.txt`, `*top10*.xml`, and evaluation-time exports.
+- **UDP notifications**. `*udp-notification*.csv`, `*udp_notification*.csv`, the `.xml` forms, `*udp-ping*.csv`, `*receiving*udp*.csv`.
+- **`Deployment_Information` folder**. A folder named `Deployment_Information`.
 
 ## Perfmon Infrastructure Analysis
 
 Scores Windows performance counters from a BigFix server against the
 platform's requirements.
 
-| Input | Required | Looks for | Source |
-|---|---|---|---|
-| Capture 1 `.blg` file | Yes | `*.blg` under `Perfmon` | A PerfMon data collector set on the root server or a relay, saved as a binary log. |
-| Logical processors and physical disks | Detected | Read from the capture | Override only when the detected value is wrong. |
-| Physical memory (GB) | Yes | Entered on step 2 | The server's RAM. A capture does not record it. |
-| Virtual machine | Yes | Entered on step 2 | Whether the server is a VM. |
-| Capture 2 | No | A second `.blg` | A second server, or the same server after a change. Reported side by side. |
-| Collection start and end | No | Entered on step 2 | Defaults to the capture's own span. |
+| Input | Required | Source |
+|---|---|---|
+| Capture 1 `.blg` file | Yes | A PerfMon data collector set on the root server or a relay, saved as a binary log. |
+| Logical processors and physical disks | Detected | Override only when the detected value is wrong. |
+| Physical memory (GB) | Yes | The server's RAM. A capture does not record it. |
+| Virtual machine | Yes | Whether the server is a VM. |
+| Capture 2 | No | A second server, or the same server after a change. Reported side by side. |
+| Collection start and end | No | Defaults to the capture's own span. |
+
+**File names and input locations**
+
+- **Capture 1 `.blg` file**. `*.blg` under `Perfmon`.
+- **Logical processors and physical disks**. Read from the capture.
+- **Physical memory (GB)**. Entered on step 2.
+- **Virtual machine**. Entered on step 2.
+- **Capture 2**. A second `.blg`.
+- **Collection start and end**. Entered on step 2.
 
 Parsing a large capture can take several minutes. The Workbench converts the
 binary log with `relog.exe`, which ships with Windows.
@@ -54,10 +71,15 @@ binary log with `relog.exe`, which ships with Windows.
 
 Reviews how quickly FillDB processes client reports into the database.
 
-| Input | Required | Looks for | Source |
-|---|---|---|---|
-| FillDB performance log or CSV | Yes | `*FillDB*` under `FillDB_Performance`, or `Logs\FillDB_Performance` | The root server's FillDB performance logs, written when performance logging is enabled on the BES Root Server. Point the module at one log and it combines the rollover files beside it in order. An already analyzed CSV is accepted as well. |
-| Collection start and end | No | Entered on step 2 | Defaults to the log's own span. |
+| Input | Required | Source |
+|---|---|---|
+| FillDB performance log or CSV | Yes | The root server's FillDB performance logs, written when performance logging is enabled on the BES Root Server. Point the module at one log and it combines the rollover files beside it in order. An already analyzed CSV is accepted as well. |
+| Collection start and end | No | Defaults to the log's own span. |
+
+**File names and input locations**
+
+- **FillDB performance log or CSV**. `*FillDB*` under `FillDB_Performance`, or `Logs\FillDB_Performance`.
+- **Collection start and end**. Entered on step 2.
 
 Raw logs are analyzed with `Utilities\MXFillDBPerf.exe`, which the module
 runs for you.

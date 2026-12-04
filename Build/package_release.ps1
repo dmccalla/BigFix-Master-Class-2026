@@ -241,7 +241,7 @@ try {
 
     $largePerfmonInstructions = ""
     if (-not $SkipLargePerfmonSamples) {
-        $largePerfmonInstructions = "Optional large Perfmon samples are in Sample-Data-Perfmon-Large-$version.zip. Extract that ZIP beside this package. Select a BLG under SampleData/Large_Perfmon directly in the Perfmon module; the normal small sample stays separate."
+        $largePerfmonInstructions = "Optional large Perfmon samples are in Sample-Data-Perfmon-Large-$version.zip. Extract that ZIP beside this package. Select a BLG under SampleData/Large_Perfmon directly in the Perfmon module. The normal small sample stays separate."
     }
 
     $startHere = @"

@@ -135,6 +135,17 @@ Follow `Build/RELEASE_RULES.md` before cutting a release.
 
 ## Documentation
 
+**No walls of prose in any document.** Keep paragraphs to one idea and a few
+short sentences. Break up dense material with descriptive headings, ordered
+steps, bulleted lists, or labeled tables. Use consistent spacing and apply
+the same rule in table cells and callouts. Check rendered Word and PDF pages
+at normal reading size before handing them off.
+
+**Task and analysis names in documentation.** Omit version suffixes from
+BigFix task and analysis names in guide prose, tables, captions, drawn figures,
+and video narration. Keep the suffixes in BigFix content titles, action names,
+filenames, file paths, and Console screenshots.
+
 `Docs/README.md` is the index. Keep new documentation short and link to code
 rather than restating it. Documentation that describes a shipped artifact
 defers to the artifact: if the doc and the rendered file disagree, the file is

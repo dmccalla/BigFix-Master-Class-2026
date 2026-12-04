@@ -86,16 +86,18 @@ retrieve the resulting capture and use it as the input for the matching module.
 The sample data is for practicing the Workbench workflow; it does not replace
 the collection task in a live lab.
 
+When the site lists more than one version of a task or analysis, use the highest version shown in parentheses.
+
 | Lab | BigFix collection task | Capture to retrieve | Workbench module |
 |---|---|---|---|
-| Client Performance | `BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.0)` | `Client_Loop_*.xml` or `Client_Loop_*.csv`; the task also produces the optional Top 10 and UDP captures | Client Performance Analysis |
-| PerfMon | `BigFix Master Class -- Setup and Run Perfmon Counters (2.0)` | The `.blg` file from each targeted server | Perfmon Infrastructure Analysis |
-| FillDB (time permitting) | `BigFix Master Class -- Enable FillDB Performance Logging (2.0)` | `FillDBPerf.log` and its rollover files after logging is disabled | FillDB Performance Analysis |
+| Client Performance | `BigFix Master Class -- Collect Client Performance Counter Analysis Data` | `Client_Loop_*.xml` or `Client_Loop_*.csv`; the task also produces the optional Top 10 and UDP captures | Client Performance Analysis |
+| PerfMon | `BigFix Master Class -- Setup and Run Perfmon Counters` | The `.blg` file from each targeted server | Perfmon Infrastructure Analysis |
+| FillDB (time permitting) | `BigFix Master Class -- Enable FillDB Performance Logging` | `FillDBPerf.log` and its rollover files after logging is disabled | FillDB Performance Analysis |
 
 For the Client Performance lab, confirm that the `BigFix Master Class
--- Client Performance Counters - Basic (2.0)` analysis is active before running
+-- Client Performance Counters - Basic` analysis is active before running
 the collection task. The collection task runs as a one-time action from the
-root server. Also run `BigFix Master Class -- Collect Deployment Information (2.0)`
+root server. Also run `BigFix Master Class -- Collect Deployment Information`
 once on the root server. Client Performance requires its `Deployment_Information`
 folder.
 

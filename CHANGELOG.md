@@ -5,6 +5,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Omit version suffixes from task and analysis names in the User Guide and
+  the data collection reference. Say which version to use when the site lists
+  more than one. Align the Document Control date format and clarify the large
+  PerfMon sample instructions.
 - Show **Needs Attention** for Client Loop scores of 70 to 89 in the infographic,
   workbook, and run log.
 - Add a What to collect table to the Client Performance, Perfmon and FillDB sections of the User Guide. Each table names the task to run for that module.

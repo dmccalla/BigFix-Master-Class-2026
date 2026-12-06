@@ -6,8 +6,14 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
+
+# The real build tests run by default. Set either switch to 0 to leave its
+# builds out of a quick run.
+os.environ.setdefault("WORKBENCH_RUN_E2E", "1")
+os.environ.setdefault("WORKBENCH_RUN_DELIVERY", "1")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = PROJECT_ROOT / "App"

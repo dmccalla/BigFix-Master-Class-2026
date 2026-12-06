@@ -49,6 +49,7 @@ Launchers/Run Diagnostics Workbench.cmd  start the app (Windows)
 Build/run-code-sweep.ps1               code sweep
 Build/refresh-lockfile.ps1             refresh uv.lock, respects the cooldown
 Build/package_release.ps1              build the release ZIP
+Build/check_guides.py                  check the User Guide, see The User Guide
 ```
 
 ## Hard Rules
@@ -87,6 +88,54 @@ count as verification.
 
 **Colors.** Text is midnight navy `#000032`. The light greys `#5b677a` and
 `#3b4657` are banned.
+
+## The User Guide
+
+**Run the guide check before handing off.** From the repo root:
+
+```
+uv run --no-sync --with "pypdfium2>=4.30,<6" python Build/check_guides.py
+```
+
+It reads the Word file and the exported PDF. It checks named cross-references,
+links, contents page numbers, footer clearance and page fill. Fix every error
+and look at every note. `Tests/test_guide_checks.py` runs the same checks in
+the suite.
+
+**Readers do not read Markdown.** Guidance for the person using the tool goes
+in the app, the task form, or the shipped Word or PDF guide. Do not link the
+guide to a Markdown file or to a file in a repository. The project page and
+its Issues page are allowed.
+
+**The reference part of the guide stands alone.** Do not cut content because
+the checklist at the front repeats it.
+
+**A rename is a sweep.** When you change a heading, caption, term or file
+name, search the guide and the `.md` files for the old form. Fix every hit or
+list it. Named cross-references count.
+
+**The training video uses the guide's pictures.** List every picture or
+caption you add, remove, reorder or rename in your report.
+
+**Use one name for one thing.** Do not introduce a second name for a file, a
+workbook or a step.
+
+**Check facts against the product.** A statement about a task or the app must
+match the `.bes` file or the code. Say what you checked.
+
+**Document Control has one row per release.** Add to the current row. Do not
+replace its summary.
+
+**Look at every changed page before handing off.** Check the page and the one
+after it in the PDF exported by Microsoft Word. No text on the footer. No
+table row alone on a page. No heading at the foot of a page. No page under
+one third full. The guide check does not catch a table row left alone.
+
+**One agent edits the guide at a time.** The `.docx` file cannot be merged.
+Pull first and build on the newest file.
+
+**Report what changed.** List every changed heading, caption and figure with
+the old and new text. List what you left undone.
 
 ## Code Conventions
 

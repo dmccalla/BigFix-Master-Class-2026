@@ -218,7 +218,7 @@ def test_real_report_workbook_and_chart_agree(delivered):
         }
         assert summary["Devices Scored"] == 6
         assert summary["Devices Reporting"] == 4
-        assert summary["Overall Status"] == "CRITICAL"
+        assert summary["Overall Status"] == "Critical"
         assert summary["Average Loop Health Score"] == "56 / 100"
         frequencies = list(
             workbook["Evaluation Frequency"].iter_rows(min_row=2, values_only=True)

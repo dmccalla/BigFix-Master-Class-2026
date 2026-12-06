@@ -5,6 +5,16 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Run the real build tests by default. `Tests/conftest.py` turns on
+  `WORKBENCH_RUN_E2E` and `WORKBENCH_RUN_DELIVERY`. Set either to `0` for a
+  quick run. Update the delivery test to expect the "Critical" score label.
+- Run the task form JavaScript tests in Edge through Playwright. They no
+  longer need Node, so they no longer skip when it is missing.
+- Correct the User Guide reference to section 1.3 so it matches the heading.
+- Add a guide check, `Build/check_guides.py`, with tests. It fails on a named
+  cross-reference that does not match its heading, a link to Markdown, a
+  wrong contents page number, body text too close to the footer, or a page
+  under one third full. Add the guide rules to `AGENTS.md`.
 - Keep Windows launcher setup and recovery instructions together in the
   User Guide and place the full build benchmark with its heading. Put the
   guide first in the documentation index and simplify the input tables.

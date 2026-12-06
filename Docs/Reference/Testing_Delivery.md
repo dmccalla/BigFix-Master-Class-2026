@@ -22,11 +22,13 @@ application subdirectory, the helper path starts with `../.github`.
 ## Local report checks
 
 Run from this application's repository root. Use the frozen development
-environment. Set
-`WORKBENCH_RUN_DELIVERY=1` and `WORKBENCH_DELIVERY_OUTPUT` to a short writable
-folder, then run `uv run --frozen python -m pytest -q Tests/test_client_delivery.py`.
-Without the setting, the fast known-answer checks still run; browser builds
-are explicitly skipped. Production Get, workbook, Word and chart code is used.
+environment. Set `WORKBENCH_DELIVERY_OUTPUT` to a short writable folder, then
+run `uv run --frozen python -m pytest -q Tests/test_client_delivery.py`.
+Production Get, workbook, Word and chart code is used.
+
+The real build tests run by default. `Tests/conftest.py` turns on
+`WORKBENCH_RUN_DELIVERY` and `WORKBENCH_RUN_E2E`. Set either to `0` to leave
+its builds out of a quick run. The fast known-answer checks still run.
 
 ## FillDB score checks
 

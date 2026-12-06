@@ -13,10 +13,8 @@ not substitute for evaluating relevance against a running BigFix server.
 
 from __future__ import annotations
 
-import json
 import re
-import shutil
-import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -37,7 +35,6 @@ TASKS = (
     / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.0).bes",
 )
 SOURCES = (PROJECT / "Utilities" / "query_properties.ps1", *TASKS)
-NODE = shutil.which("node")
 
 
 def _script(source: Path) -> str:
@@ -131,16 +128,13 @@ def test_duplicate_copies_of_the_current_analysis_remain_detectable(source):
 
 
 ACTIVATION_RUNNER = r"""
-const fs = require('fs');
-const vm = require('vm');
-const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-const context = {
-    EvaluateRelevance: query => {
+([assignment, variable, analyses]) => {
+    const EvaluateRelevance = query => {
         const name = query.match(/name of it = "([^"]+)"/);
         const contains = query.match(/name of it contains "([^"]+)"/);
         const site = query.match(/name of it = "([^"]+)"\)\s*$/);
         const scoped = query.includes('of bes sites whose');
-        const found = input.analyses.filter(a =>
+        const found = analyses.filter(a =>
             (!query.includes('analysis flag of it') || a.analysis) &&
             (!name || a.name === name[1]) &&
             (!contains || a.name.includes(contains[1])) &&
@@ -149,37 +143,43 @@ const context = {
             (!query.includes('active flag of it') || a.active)
         );
         return (query.includes('number of bes fixlets') ? found.length > 1 : found.length > 0) ? 'True' : 'False';
-    }
-};
-vm.createContext(context);
-vm.runInContext(input.assignment, context);
-process.stdout.write(JSON.stringify(context[input.variable]));
+    };
+    return new Function(
+        'EvaluateRelevance', assignment + '\nreturn ' + variable + ';'
+    )(EvaluateRelevance);
+}
 """
 
 
-def _evaluate(task: Path, analyses: list[dict], variable: str) -> bool:
+@pytest.fixture(scope="module")
+def page():
+    """An offline Edge page. It runs the JavaScript taken from the task form."""
+    if sys.platform != "win32":
+        pytest.skip("Edge on Windows is required to execute task JavaScript")
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", headless=True)
+        context = browser.new_context()
+        context.route("**/*", lambda route: route.abort())
+        yield context.new_page()
+        browser.close()
+
+
+def _evaluate(page, task: Path, analyses: list[dict], variable: str) -> bool:
     description = ET.parse(task).getroot().findtext(".//Description") or ""
     assignment = re.search(
         rf"var {variable} = EvaluateRelevance\([^\n]+", description
     ).group(0)
-    run = subprocess.run(
-        [NODE, "-e", ACTIVATION_RUNNER],
-        input=json.dumps(
-            {"assignment": assignment, "analyses": analyses, "variable": variable}
-        ),
-        text=True,
-        capture_output=True,
-        check=True,
-    )
-    return json.loads(run.stdout) == "True"
+    return page.evaluate(ACTIVATION_RUNNER, [assignment, variable, analyses]) == "True"
 
 
-def _active(task: Path, analyses: list[dict]) -> bool:
-    return _evaluate(task, analyses, "isAgentPerformanceBasicActive")
+def _active(page, task: Path, analyses: list[dict]) -> bool:
+    return _evaluate(page, task, analyses, "isAgentPerformanceBasicActive")
 
 
-def _duplicates(task: Path, analyses: list[dict]) -> bool:
-    return _evaluate(task, analyses, "hasDuplicateAgentPerformanceBasicAnalyses")
+def _duplicates(page, task: Path, analyses: list[dict]) -> bool:
+    return _evaluate(page, task, analyses, "hasDuplicateAgentPerformanceBasicAnalyses")
 
 
 def _analyses(site="actionsite") -> list[dict]:
@@ -195,19 +195,19 @@ def _analyses(site="actionsite") -> list[dict]:
     ]
 
 
-@pytest.mark.skipif(NODE is None, reason="Node is required to execute task JavaScript")
 @pytest.mark.parametrize("task", TASKS, ids=lambda path: path.name)
 @pytest.mark.parametrize("site", ["actionsite", "Renamed Lab Site", "TA Health Check"])
-def test_all_three_analyses_active_are_recognized_regardless_of_site(task, site):
-    assert _active(task, _analyses(site))
+def test_all_three_analyses_active_are_recognized_regardless_of_site(page, task, site):
+    assert _active(page, task, _analyses(site))
 
 
-@pytest.mark.skipif(NODE is None, reason="Node is required to execute task JavaScript")
 @pytest.mark.parametrize("task", TASKS, ids=lambda path: path.name)
 @pytest.mark.parametrize(
     "condition", ["inactive", "missing", "renamed", "older_version", "not_analysis"]
 )
-def test_other_active_products_cannot_satisfy_the_current_analysis_check(task, condition):
+def test_other_active_products_cannot_satisfy_the_current_analysis_check(
+    page, task, condition
+):
     analyses = _analyses()
     target = next(a for a in analyses if a["name"] == ANALYSIS_TITLE)
     if condition == "inactive":
@@ -220,30 +220,29 @@ def test_other_active_products_cannot_satisfy_the_current_analysis_check(task, c
         target["name"] = target["name"].replace("(2.0)", "(1.0)")
     else:
         target["analysis"] = False
-    assert not _active(task, analyses)
+    assert not _active(page, task, analyses)
 
 
-@pytest.mark.skipif(NODE is None, reason="Node is required to execute task JavaScript")
 @pytest.mark.parametrize("task", TASKS, ids=lambda path: path.name)
 @pytest.mark.parametrize("site", ["actionsite", "Renamed Lab Site", "TA Health Check"])
-def test_other_products_active_do_not_trigger_the_duplicate_warning(task, site):
-    assert not _duplicates(task, _analyses(site))
+def test_other_products_active_do_not_trigger_the_duplicate_warning(page, task, site):
+    assert not _duplicates(page, task, _analyses(site))
 
 
-@pytest.mark.skipif(NODE is None, reason="Node is required to execute task JavaScript")
 @pytest.mark.parametrize("task", TASKS, ids=lambda path: path.name)
 @pytest.mark.parametrize("duplicate_active", [False, True])
-def test_duplicate_copy_of_own_analysis_is_detected_across_sites(task, duplicate_active):
+def test_duplicate_copy_of_own_analysis_is_detected_across_sites(
+    page, task, duplicate_active
+):
     analyses = _analyses()
     own = next(a for a in analyses if a["name"] == ANALYSIS_TITLE)
     analyses.append({**own, "site": "Another Custom Site", "active": duplicate_active})
-    assert _duplicates(task, analyses)
+    assert _duplicates(page, task, analyses)
 
 
-@pytest.mark.skipif(NODE is None, reason="Node is required to execute task JavaScript")
 @pytest.mark.parametrize("task", TASKS, ids=lambda path: path.name)
-def test_many_activation_records_for_one_analysis_are_not_duplicate_copies(task):
+def test_many_activation_records_for_one_analysis_are_not_duplicate_copies(page, task):
     analyses = _analyses()
     own = next(a for a in analyses if a["name"] == ANALYSIS_TITLE)
     own["activations"] = [False, False, True, True]
-    assert not _duplicates(task, analyses)
+    assert not _duplicates(page, task, analyses)

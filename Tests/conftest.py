@@ -15,6 +15,10 @@ from pathlib import Path
 os.environ.setdefault("WORKBENCH_RUN_E2E", "1")
 os.environ.setdefault("WORKBENCH_RUN_DELIVERY", "1")
 
+# Windows blocks PowerShell scripts by default. Allow them for the processes
+# the tests start. The machine and user policies stay as they are.
+os.environ.setdefault("PSExecutionPolicyPreference", "Bypass")
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = PROJECT_ROOT / "App"
 GET_DIR = PROJECT_ROOT / "Get"

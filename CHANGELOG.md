@@ -5,6 +5,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Allow PowerShell scripts for the processes the tests start. A plain test run
+  now works where Windows blocks scripts by default.
+- Add the SQL task commit reference to the shared demo manifest, so the demo
+  data matches the main repository again.
 - Run the real build tests by default. `Tests/conftest.py` turns on
   `WORKBENCH_RUN_E2E` and `WORKBENCH_RUN_DELIVERY`. Set either to `0` for a
   quick run. Update the delivery test to expect the "Critical" score label.

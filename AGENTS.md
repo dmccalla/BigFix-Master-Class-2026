@@ -80,7 +80,10 @@ the proposed wording, get sign-off, then edit.
 **Mini reports share approved module content with the main Workbench.** Keep
 guidance and task references consistent across all three repos.
 
-**PerfMon charts are exempt from the chart standard.** Do not restyle them.
+**PerfMon counter charts are exempt from the chart standard.** Do not restyle
+PerfMon counter graphs or zero strips to match other charts. The PerfMon
+scorecard is the one exception. It may be redesigned to match the other
+graphics. Nothing else in the PerfMon module may be.
 
 **Use Microsoft Word for document rendering and pagination checks.** Export to
 PDF with Microsoft Word, then inspect the PDF. LibreOffice output does not

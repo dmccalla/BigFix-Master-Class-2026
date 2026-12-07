@@ -45,7 +45,7 @@ from defusedxml import ElementTree as ET
 
 GUIDE_DIR = Path(__file__).resolve().parents[1] / "Docs" / "User Guide"
 USER_GUIDE = "User Guide"
-GUIDES = {USER_GUIDE: "Master_Class_Diagnostics_Workbench_User_Guide.docx"}
+GUIDES = {USER_GUIDE: "Master_Class_Workbench_User_Guide_*.docx"}
 # The guides with numbered headings, a contents page and a footer.
 NUMBERED_GUIDES = (USER_GUIDE,)
 # Links the guide may keep although the rule below would catch them.

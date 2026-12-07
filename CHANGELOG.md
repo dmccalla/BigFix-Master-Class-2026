@@ -5,6 +5,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Name document files `Product_Document_Version`. The User Guide is now
+  `Master_Class_Workbench_User_Guide_2.2` and the Lab Guide is
+  `Master_Class_Lab_Guide_2.2`. The release package and the guide check find
+  the User Guide by pattern, so a new version needs only a rename.
 - Allow PowerShell scripts for the processes the tests start. A plain test run
   now works where Windows blocks scripts by default.
 - Add the SQL task commit reference to the shared demo manifest, so the demo

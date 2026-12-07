@@ -2,7 +2,7 @@
 
 ## Start Here
 
-- **User Guide** ([Word](User%20Guide/Master_Class_Diagnostics_Workbench_User_Guide.docx) · [PDF](User%20Guide/Master_Class_Diagnostics_Workbench_User_Guide.pdf))
+- **User Guide** ([Word](User%20Guide/Master_Class_Workbench_User_Guide_2.2.docx) · [PDF](User%20Guide/Master_Class_Workbench_User_Guide_2.2.pdf))
 - [Getting Started](Reference/Getting_Started.md)
 - [Data Collection](Reference/Data_Collection.md)
 

@@ -136,12 +136,20 @@ if ($status -and -not $AllowDirtyTree -and -not $ValidateOnly) {
 $trackedFiles = & git -C $repoRoot ls-files
 $includedFiles = @($trackedFiles | Where-Object { Test-IncludedTrackedFile $_ })
 
+# The User Guide is named Product_Document_Version, so a new version needs only a rename.
+$userGuidePdf = @($includedFiles | Where-Object { $_ -match '^Docs/User Guide/Master_Class_Workbench_User_Guide_[0-9]+(\.[0-9]+)*\.pdf$' })
+if ($userGuidePdf.Count -ne 1) {
+    throw "Expected one tracked User Guide PDF, found $($userGuidePdf.Count)."
+}
+$userGuidePdf = $userGuidePdf[0]
+$userGuideStartHere = $userGuidePdf.Replace("/", "\")
+
 $required = @(
     "LICENSE",
     "NOTICE",
     "requirements.txt",
     "uv.lock",
-    "Docs/User Guide/Master_Class_Diagnostics_Workbench_User_Guide.pdf",
+    $userGuidePdf,
     "Launchers/Run Diagnostics Workbench.cmd",
     "App/diagnostics_workbench_ui.py",
     "App/run_diagnostics.py",
@@ -256,7 +264,7 @@ $productName $version
 3. Double-click Launchers\Run Diagnostics Workbench.cmd. Try SampleData\BigFix Master Class 2026
    on the Folders step.
 4. For setup help, see the Installation Checklist near the front of
-   Docs\User Guide\Master_Class_Diagnostics_Workbench_User_Guide.pdf.
+   $userGuideStartHere.
 
 Windows may block the .cmd launcher because it was downloaded from the Internet.
 If it will not run, right-click the .cmd file and select Properties. On the

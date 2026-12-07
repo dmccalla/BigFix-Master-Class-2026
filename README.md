@@ -67,8 +67,8 @@ seven days before routine updates use them.
 
 ## Using The Workbench
 
-The [User Guide (Word)](Docs/User%20Guide/Master_Class_Diagnostics_Workbench_User_Guide.docx)
-and [User Guide (PDF)](Docs/User%20Guide/Master_Class_Diagnostics_Workbench_User_Guide.pdf)
+The [User Guide (Word)](Docs/User%20Guide/Master_Class_Workbench_User_Guide_2.2.docx)
+and [User Guide (PDF)](Docs/User%20Guide/Master_Class_Workbench_User_Guide_2.2.pdf)
 start with an **Installation Checklist**. They also cover data collection, the
 three-step workflow, and outputs.
 
@@ -112,8 +112,7 @@ The switch is unavailable while a build is running.
   and the files each module reads.
 
 Attendees take home a package with three parts: the Workbench with its lab
-sample data, the class presentation, and the Student Lab Guide, "Session 3 -
-Duncan McCalla - Automated BigFix Performance and Configuration Analysis - Lab Guide - Final.docx".
+sample data, the class presentation, and the Student Lab Guide, "Master_Class_Lab_Guide_2.2.docx".
 The guide walks through the 20 minute lab: collect the data in the BigFix
 console, run the Workbench, and read the Client Performance and Perfmon
 outputs. FillDB is a bonus round in the appendix. The guide and the

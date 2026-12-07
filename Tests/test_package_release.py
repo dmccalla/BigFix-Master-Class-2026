@@ -147,7 +147,7 @@ def package_fixture():
             "Docs/Reference/Getting_Started.md",
             "Docs/User Guide/guide.docx",
             "Docs/User Guide/screenshot.png",
-            "Docs/User Guide/Master_Class_Diagnostics_Workbench_User_Guide.pdf",
+            "Docs/User Guide/Master_Class_Workbench_User_Guide_2.2.pdf",
             "Docs/Lab Guide/lab.pdf",
             "Tasks and Analyses/Individual Tasks/WARNING_ BigFix Master Class -- "
             "POST HEALTH CHECK ONLY - FillDB Performance Logging Set to Non-Default (2.0).bes",
@@ -247,7 +247,7 @@ def test_short_staging_preserves_archive_and_manifest(package_fixture, keep):
             name.lower().endswith(".pdf") for name in contents if name.startswith("Docs/")
         )
         assert (
-            b"Docs\\User Guide\\Master_Class_Diagnostics_Workbench_User_Guide.pdf"
+            b"Docs\\User Guide\\Master_Class_Workbench_User_Guide_2.2.pdf"
             in contents["START_HERE.txt"]
         )
         for relative in included_files:

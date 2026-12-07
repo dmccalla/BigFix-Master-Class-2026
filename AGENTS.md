@@ -193,6 +193,14 @@ steps, bulleted lists, or labeled tables. Use consistent spacing and apply
 the same rule in table cells and callouts. Check rendered Word and PDF pages
 at normal reading size before handing them off.
 
+**Document file names.** Name a document `Product_Document_Version`, for
+example `Master_Class_Workbench_User_Guide_2.2.pdf`. Use underscores between words. The
+version is the major.minor release the document describes. Put no date, author
+or status word in the name. Document Control records those. The Word file and
+its PDF share one base name. Code and tests find a document by pattern, so a
+new version needs only a rename. Links to a file already published with a
+release keep the published name.
+
 **Task and analysis names in documentation.** Omit version suffixes from
 BigFix task and analysis names in guide prose, tables, captions, drawn figures,
 and video narration. Keep the suffixes in BigFix content titles, action names,

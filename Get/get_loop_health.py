@@ -128,6 +128,8 @@ class ProcessedRow:
     agent_total_physical_cpu_core_count: str = ""
     agent_cpu_work_idle: str = ""
     agent_cpu_sleep_idle: str = ""
+    # True or False when a UDP capture was supplied, None when it was not.
+    in_udp_capture: bool | None = None
 
 
 @dataclass
@@ -2528,6 +2530,11 @@ def parse_udp_receiving(value: Any) -> bool | None:
     return None
 
 
+# The group for devices in the loop capture that have no record in the UDP
+# capture. Their relay and address are not known. Approved wording, 12-10-2026.
+NOT_IN_UDP_CAPTURE = "Not in UDP capture"
+
+
 def normalize_relay_name(value: Any) -> str:
     text = str(value or "").strip()
     if not text or text.casefold() in {"nan", "none", "not reported"}:
@@ -2960,6 +2967,80 @@ def load_udp_notification_summary(path: Path | None) -> UdpNotificationSummary |
     )
 
 
+# The run log warns when the loop capture and the UDP capture disagree on more
+# than this share of the devices they both list.
+UDP_CAPTURE_DISAGREEMENT_LIMIT = 0.01
+
+
+def udp_capture_disagreement(
+    df: pd.DataFrame,
+    computer_column: str | None,
+    udp_summary: UdpNotificationSummary | None,
+) -> tuple[int, int]:
+    """Count devices whose UDP status differs between the two captures.
+
+    Both captures come from the same task and read the same property, so they
+    should agree. Returns (differing, shared), where shared is the number of
+    devices both captures list. The UDP figures always use the UDP capture.
+    """
+    udp_column = _column_lookup_normalized(
+        df,
+        (
+            "Receiving UDP Pings",
+            "Platform Health Check - Receiving UDP Pings",
+            "UDP Pings",
+        ),
+    )
+    if udp_summary is None or not computer_column or not udp_column:
+        return 0, 0
+    loop_status: dict[str, bool | None] = {}
+    for name, value in zip(df[computer_column], df[udp_column]):
+        key = "" if name is None or pd.isna(name) else str(name).strip()
+        if key and key not in loop_status:
+            loop_status[key] = parse_udp_receiving(value)
+    differing = shared = 0
+    seen: set[str] = set()
+    for row in udp_summary.rows:
+        name = row.get("computer", "")
+        if name not in loop_status or name in seen:
+            continue
+        seen.add(name)
+        shared += 1
+        if loop_status[name] != row.get("status"):
+            differing += 1
+    return differing, shared
+
+
+def log_udp_capture_checks(
+    df: pd.DataFrame,
+    computer_column: str | None,
+    loop_file: Path,
+    udp_summary: UdpNotificationSummary | None,
+    processed: list[ProcessedRow],
+) -> None:
+    """Warn when the two UDP sources disagree, and count devices the UDP
+    capture leaves out. Approved wording, 12-10-2026."""
+    if udp_summary is None:
+        return
+    differing, shared = udp_capture_disagreement(df, computer_column, udp_summary)
+    udp_file = udp_summary.source_file.name
+    if shared and differing / shared > UDP_CAPTURE_DISAGREEMENT_LIMIT:
+        log.warn(
+            f"UDP status differs between the two captures for {differing:,} of "
+            f"{shared:,} devices ({differing / shared * 100:.1f}%). "
+            f"{loop_file.name} and {udp_file} come from the same task and should "
+            "match. Check that both files are from the same collection run. "
+            f"The UDP figures use {udp_file}."
+        )
+    missing = sum(1 for row in processed if row.in_udp_capture is False)
+    if missing:
+        log.detail(
+            "Not in UDP capture",
+            f"{_device_count(missing)} "
+            f"{'has' if missing == 1 else 'have'} no record in the UDP capture.",
+        )
+
+
 def count_with_denominator(count: int, total: int) -> str:
     return f"{count:,} / {total:,}"
 
@@ -3241,7 +3322,8 @@ def process_rows(
             receiving_udp = ""
             relay = ""
             subnet = ""
-            if udp_data and computer_name in udp_data:
+            in_udp_capture = (computer_name in udp_data) if udp_data else None
+            if in_udp_capture:
                 udp_row = udp_data[computer_name]
                 receiving_udp = udp_row.get("receiving", "")
                 relay = udp_row.get("relay", "")
@@ -3332,6 +3414,7 @@ def process_rows(
                     agent_total_physical_cpu_core_count=physical_cpu_core_count,
                     agent_cpu_work_idle=cpu_work_idle,
                     agent_cpu_sleep_idle=cpu_sleep_idle,
+                    in_udp_capture=in_udp_capture,
                 )
             )
         else:
@@ -3350,7 +3433,12 @@ def _command_polling_group_rows(
 ) -> list[list[str]]:
     groups: dict[str, list[ProcessedRow]] = {}
     for row in rows:
-        key = str(getattr(row, group_attr, "") or "Not reported")
+        # A device with no record in the UDP capture has no known relay or
+        # address. "Not reported" is kept for a device whose value was empty.
+        if row.in_udp_capture is False:
+            key = NOT_IN_UDP_CAPTURE
+        else:
+            key = str(getattr(row, group_attr, "") or "Not reported")
         groups.setdefault(key, []).append(row)
 
     output: list[list[str]] = []
@@ -4894,8 +4982,28 @@ def add_capped_rollup_table(
     if capped:
         # Devices with no relay or no usable address are a group, not a relay or
         # subnet, so they are not counted in the note.
-        named = sum(1 for row in rows if str(row[0]) not in UNREPORTED_GROUPS)
+        named = sum(
+            1
+            for row in rows
+            if str(row[0]) not in UNREPORTED_GROUPS | {NOT_IN_UDP_CAPTURE}
+        )
         note = f"Showing {MINI_REPORT_ROLLUP_LIMIT} of {named:,} {noun}."
+        # Approved wording, 12-10-2026.
+        not_in_capture = sum(
+            _rollup_device_count(row) for row in rows if str(row[0]) == NOT_IN_UDP_CAPTURE
+        )
+        if not_in_capture:
+            known = "relay" if noun == "relays" else "address"
+            if not_in_capture == 1:
+                note += (
+                    " 1 device has no record in the UDP capture, so its "
+                    f"{known} is not known."
+                )
+            else:
+                note += (
+                    f" {not_in_capture:,} devices have no record in the UDP "
+                    f"capture, so their {known} is not known."
+                )
         unreported = sum(
             _rollup_device_count(row) for row in rows if str(row[0]) in UNREPORTED_GROUPS
         )
@@ -5676,6 +5784,9 @@ def main() -> int:
             log.detail("Receiving UDP pings", udp_summary.receiving_count)
             log.detail("Not receiving UDP pings", udp_summary.not_receiving_count)
             log.detail("UDP not reported/error", udp_summary.unknown_count)
+            log_udp_capture_checks(
+                df, computer_column, input_file, udp_summary, processed
+            )
         if command_polling_summary:
             log.detail("Command polling enabled", command_polling_summary.enabled_count)
             log.detail(

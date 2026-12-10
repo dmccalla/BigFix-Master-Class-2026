@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import get_loop_health as loop
+import pytest
 import run_diagnostics
 
 RETRIEVED = (
@@ -194,3 +195,47 @@ def test_rollup_note_counts_only_named_relays(tmp_path: Path) -> None:
 
     text = "\n".join(p.text for p in document.paragraphs)
     assert ("Showing 10 of 11 relays. 77 devices did not report a relay.") in text
+
+
+@pytest.mark.parametrize("noun,known", [("relays", "relay"), ("subnets", "address")])
+def test_rollup_note_names_devices_missing_from_the_udp_capture(
+    noun: str, known: str
+) -> None:
+    """Approved 12-10-2026: the 77 devices have no record in the UDP capture.
+    They are not Clients that failed to report."""
+    from docx import Document
+
+    rows = [[f"group{i:02d}", "1"] for i in range(24)] + [["Not in UDP capture", "77"]]
+    document = Document()
+    loop.add_capped_rollup_table(
+        document, "Groups", "Top 10 Groups", ["Group", "Devices"], rows, noun
+    )
+
+    text = "\n".join(p.text for p in document.paragraphs)
+    assert (
+        f"Showing 10 of 24 {noun}. 77 devices have no record in the UDP capture, "
+        f"so their {known} is not known."
+    ) in text
+    assert "did not report" not in text
+
+
+def test_rollup_note_uses_the_singular_for_one_missing_device() -> None:
+    """Approved 12-10-2026: the singular form of the note."""
+    from docx import Document
+
+    rows = [[f"relay{i:02d}", "1"] for i in range(11)] + [["Not in UDP capture", "1"]]
+    document = Document()
+    loop.add_capped_rollup_table(
+        document,
+        "Command Polling by Relay",
+        "Command Polling by Relay (Top 10)",
+        ["Relay", "Devices"],
+        rows,
+        "relays",
+    )
+
+    text = "\n".join(p.text for p in document.paragraphs)
+    assert (
+        "Showing 10 of 11 relays. 1 device has no record in the UDP capture, so "
+        "its relay is not known. See the Polling by Relay worksheet"
+    ) in text

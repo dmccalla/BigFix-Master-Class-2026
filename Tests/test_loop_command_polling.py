@@ -160,12 +160,15 @@ def test_udp_polling_gap_requires_a_dedicated_udp_observation() -> None:
     assert summary.udp_polling_assessed_count == 2
     assert loop.command_polling_coverage_rows(summary)[-1][1:] == ["1 / 2", "50.0%"]
     relay_counts = {row[0]: row[8] for row in summary.relay_rows}
+    # A device the UDP capture has no record of is its own group (approved
+    # 12-10-2026). "Not reported" is kept for an empty Relay value.
     assert relay_counts == {
         "relay-no": "1",
         "relay-yes": "0",
         "relay-error": "Not collected",
-        "Not reported": "Not collected",
+        "Not in UDP capture": "Not collected",
     }
+    assert [row.in_udp_capture for row in rows] == [True, True, False, True]
     assert rows[2].command_polling_review == ""
 
     rows, summary = process(None)
@@ -173,6 +176,113 @@ def test_udp_polling_gap_requires_a_dedicated_udp_observation() -> None:
     assert "Receiving UDP Pings" not in loop.processed_to_dataframe(rows).columns
     assert loop.command_polling_coverage_rows(summary)[-1][1:] == ["Not collected", ""]
     assert summary.relay_rows[0][8] == "Not collected"
+
+
+def _udp_capture(tmp_path: Path, rows: list[tuple[str, str, str, str]]) -> Path:
+    capture = tmp_path / "udp-notification-results.csv"
+    capture.write_text(
+        "Computer Name,IPv4 Addresses,Relay,Receiving UDP Pings\n"
+        + "".join(",".join(row) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    return capture
+
+
+def test_run_log_warns_when_the_two_udp_captures_disagree(tmp_path, capsys):
+    # 200 shared devices. The captures disagree on 3 (1.5%), over the 1% limit.
+    names = [f"pc-{i:03d}" for i in range(200)]
+    udp = loop.load_udp_notification_summary(
+        _udp_capture(
+            tmp_path,
+            [(name, "10.0.0.5", "relay1", "True") for name in names],
+        )
+    )
+    loop_status = ["False"] * 3 + ["True"] * 197
+    df = pd.DataFrame(
+        {
+            "Computer Name": names + ["root-attached"],
+            "Maximum Cycle Minutes": [30] * 201,
+            "Average Cycle Minutes": [10] * 201,
+            "Receiving UDP Pings": loop_status + ["True"],
+        }
+    )
+    assert loop.udp_capture_disagreement(df, "Computer Name", udp) == (3, 200)
+    processed, _, _ = loop.process_rows(
+        df,
+        "Computer Name",
+        "Maximum Cycle Minutes",
+        "Average Cycle Minutes",
+        udp_data={name: {"receiving": "Yes", "relay": "relay1"} for name in names},
+    )
+
+    loop.log_udp_capture_checks(
+        df,
+        "Computer Name",
+        tmp_path / "Client_Loop_06-14-2026_2130.xml",
+        udp,
+        processed,
+    )
+
+    out = capsys.readouterr().out
+    assert (
+        "[WARNING] UDP status differs between the two captures for 3 of 200 "
+        "devices (1.5%). Client_Loop_06-14-2026_2130.xml and "
+        "udp-notification-results.csv come from the same task and should match. "
+        "Check that both files are from the same collection run. The UDP figures "
+        "use udp-notification-results.csv."
+    ) in out
+    assert "1 device has no record in the UDP capture." in out
+
+
+def test_run_log_stays_quiet_when_captures_agree_within_one_percent(tmp_path, capsys):
+    names = [f"pc-{i:03d}" for i in range(200)]
+    udp = loop.load_udp_notification_summary(
+        _udp_capture(tmp_path, [(n, "10.0.0.5", "relay1", "True") for n in names])
+    )
+    df = pd.DataFrame(
+        {
+            "Computer Name": names,
+            "Maximum Cycle Minutes": [30] * 200,
+            "Average Cycle Minutes": [10] * 200,
+            "Receiving UDP Pings": ["False"] * 2 + ["True"] * 198,
+        }
+    )
+    loop.log_udp_capture_checks(df, "Computer Name", tmp_path / "loop.xml", udp, [])
+    assert "UDP status differs" not in capsys.readouterr().out
+
+
+def test_empty_relay_value_keeps_the_not_reported_group() -> None:
+    data = pd.DataFrame(
+        {
+            "Computer Name": ["no-relay", "absent"],
+            "Maximum Cycle Minutes": [30, 30],
+            "Average Cycle Minutes": [10, 10],
+            "Command Polling Enabled": ["0", "0"],
+        }
+    )
+    rows, _, _ = loop.process_rows(
+        data,
+        "Computer Name",
+        "Maximum Cycle Minutes",
+        "Average Cycle Minutes",
+        udp_data={
+            "no-relay": {
+                "receiving": "No",
+                "relay": loop.normalize_relay_name(""),
+                "subnet": "Unknown",
+            }
+        },
+        command_polling_enabled_column="Command Polling Enabled",
+    )
+    summary = loop.analyze_command_polling(rows)
+    assert {row[0] for row in summary.relay_rows} == {
+        "Not reported",
+        "Not in UDP capture",
+    }
+    assert {row[0] for row in summary.subnet_rows} == {
+        "Unknown",
+        "Not in UDP capture",
+    }
 
 
 def test_header_only_udp_capture_has_no_observations(tmp_path: Path) -> None:

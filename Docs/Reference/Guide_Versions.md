@@ -12,7 +12,7 @@ Platform copy. Published guidance and house values remain distinct.
 |---|---|---|---|---|
 | BigFix Non-Functional Requirements: A Checklist Approach | 11.x.4 | 06-08-2026 | 10-19-2026 | PerfMon, FillDB |
 
-The Capacity Planning guide (11.x.12, 10-05-2026) has none of the values these tools check, so it is not listed.
+The BigFix Capacity Planning guide applies to the Platform Health Check.
 
 ## NFR Guide Values
 

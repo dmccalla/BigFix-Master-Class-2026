@@ -5,6 +5,13 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Report accuracy fixes shared with the main Workbench:
+  - PerfMon Memory Health is judged on the page file peak since the last
+    restart, and the capture range is shown beside it. The Mini Report,
+    scorecard and workbook no longer give an average, a count of readings
+    over the limit or a breach window for this counter.
+  - Client UDP notes name devices that are missing from the UDP capture. The
+    run log warns when the two UDP captures disagree.
 - Name document files `Product_Document_Version`. The User Guide is now
   `Master_Class_Workbench_User_Guide_2.2` and the Lab Guide is
   `Master_Class_Lab_Guide_2.2`. The release package and the guide check find

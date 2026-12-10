@@ -25,7 +25,7 @@ The BigFix Capacity Planning guide applies to the Platform Health Check.
 | CPU queue length | PRF-INF-05 | 15 | 4 or less | Same |
 | CPU privileged time | PRF-INF-06 | 15 | 10% or less of aggregate CPU | 10% of total CPU time, by ruling 10-19-2026 |
 | Network health | PRF-INF-07 | 16 | Error and discard counters approach zero | Any increase between samples fails, by ruling 10-19-2026 |
-| Memory health | PRF-INF-09 | 17 | Paging File % Usage Peak 5% or less of physical memory | Same. The counter is converted from a share of the page file |
+| Memory health | PRF-INF-09 | 17 | Paging File % Usage Peak 5% or less of physical memory | Same. The counter is converted from a share of the page file. It holds the peak since the last restart, so the area is judged on that peak. Page file % Usage during the capture is context only, by ruling 12-10-2026 |
 | FillDB health check | PRF-BIG-30 | 25 | Parallel DB Update (Short Batch), Parallel DB Update, Batch Rate and Parallel Parsing rate Good or Great | Scored on these four only. Good or Great earns 100, Poor earns 0, by ruling 10-19-2026 |
 
 PerfMon applies only the guide's limits. The warning levels it once used (CPU utilization 70%, CPU queue 3, privileged time 8%, page file 4%) are not in the guide and were removed by ruling 10-19-2026.

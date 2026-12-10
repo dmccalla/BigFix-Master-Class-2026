@@ -103,11 +103,16 @@ COUNTERS = [
     r"\Network Interface(*)\Packets Outbound Errors",
     r"\Network Interface(*)\Packets Received Discarded",
     r"\Network Interface(*)\Packets Received Errors",
-    # PRF-INF-09: Memory Health
+    # PRF-INF-09: Memory Health. The NFR guide names this counter. It holds the
+    # highest page file use since the server last started, so the area is
+    # judged on its peak, not an average.
     r"\Paging File(_Total)\% Usage Peak",
     # PRF-INF-09 context, not charted. Commit Limit is physical memory plus the
     # page file, so the page file size is Commit Limit minus physical memory.
     r"\Memory\Commit Limit",
+    # PRF-INF-09 context, not charted or scored. Page file use during the
+    # capture, reported beside the peak.
+    r"\Paging File(_Total)\% Usage",
 ]
 
 # Chart palette
@@ -155,12 +160,54 @@ def counter_analysis_series(series: pd.Series, name: str) -> pd.Series:
 MEMORY_NOT_SUPPLIED = "physical memory was not supplied"
 COMMIT_LIMIT_MISSING = "capture has no Memory Commit Limit counter"
 
+# PerfMon writes this for the Memory Health counter's PeakViolationWindow. The
+# counter holds one value until the server restarts, so a breach window means
+# nothing. Approved wording, 12-10-2026.
+PEAK_SINCE_RESTART_WINDOW = (
+    "Not applicable. The counter holds the peak since the last restart."
+)
+
+
+def is_peak_since_restart(name: str) -> bool:
+    """Paging File % Usage Peak holds its highest value since the last restart."""
+    return "Usage_Peak" in str(name or "")
+
+
+def is_page_file_usage_context(name: str) -> bool:
+    """Paging File % Usage, read for context beside the peak and never scored."""
+    text = str(name or "")
+    return "Paging_File" in text and text.endswith("_Usage")
+
 
 def commit_limit_column(df: pd.DataFrame, usage_col: str) -> str | None:
     """Return the Commit Limit column from the same host as a page file column."""
     prefix = usage_col.split("Paging_File")[0]
     name = f"{prefix}Memory_Commit_Limit"
     return name if name in df.columns else None
+
+
+def violation_rank(item: dict) -> tuple[int, float]:
+    """(readings over, percent over) for ordering findings worst first.
+
+    The Memory Health peak reports no reading counts. Every reading holds the
+    peak, so a failing peak ranks as if every reading were over the limit. This
+    is the order it had before the counts were dropped.
+    """
+    violations = item.get("Violations")
+    percent = item.get("ViolationPercent")
+    if (
+        violations is None
+        and is_peak_since_restart(item.get("Counter", ""))
+        and item.get("Status") == "Critical"
+    ):
+        return int(item.get("Samples") or 0), 100.0
+    return int(violations or 0), float(percent or 0)
+
+
+def page_file_usage_column(df: pd.DataFrame, peak_col: str) -> str | None:
+    """Return the in-capture % Usage column from the same host as the peak."""
+    name = peak_col.removesuffix("_Peak")
+    return name if name != peak_col and name in df.columns else None
 
 
 def page_file_not_scored_reason(df: pd.DataFrame, usage_col: str, memory_gb: int) -> str:
@@ -572,6 +619,20 @@ def short_threshold_text(value: str) -> str:
     return match.group(0).strip() if match else text
 
 
+def page_file_percent(value) -> str:
+    """A Memory Health percent of physical memory, to one decimal place."""
+    try:
+        return f"{float(value):.1f}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def limit_value(threshold: str) -> str:
+    """The number in a limit such as "<= 5% of physical memory", as "5"."""
+    numbers = re.findall(r"(?:<=|<)\s*(\d+(?:\.\d+)?)", str(threshold or ""))
+    return numbers[-1] if numbers else short_threshold_text(threshold)
+
+
 def count_phrase(count: int, singular: str, plural: str | None = None) -> str:
     """Return a readable count phrase with natural singular/plural wording."""
     word = singular if count == 1 else (plural or f"{singular}s")
@@ -603,9 +664,9 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
         section_findings,
         key=lambda item: (
             status_rank(item.get("Status", "")),
-            -int(item.get("Violations", 0)),
-            -float(item.get("ViolationPercent", 0)),
-            -int(item.get("Warnings", 0)),
+            -violation_rank(item)[0],
+            -violation_rank(item)[1],
+            -int(item.get("Warnings") or 0),
             -float(item.get("Maximum") or 0),
         ),
     )
@@ -629,8 +690,25 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
     window = str(peak_window).replace(" - ", " to ")
     floor_ceiling = vm_range(threshold)
     packet = is_packet_counter(str(worst.get("Counter", "")))
+    peak_basis = is_peak_since_restart(str(worst.get("Counter", "")))
 
-    if status == "Not Available" and worst.get("NotScoredReason"):
+    if peak_basis and status in {"Critical", "OK"}:
+        # Approved wording, 12-10-2026. The counter holds its peak since the
+        # last restart, so it is judged on the peak.
+        result = (
+            f"The standard was {'not met' if status == 'Critical' else 'met'}. "
+            f"Page file use peaked at {page_file_percent(worst.get('Maximum'))}% "
+            "of physical memory since the server last started. "
+            f"The limit is {limit_value(threshold)}%. This counter holds its peak "
+            "until the next restart, so the peak may predate the capture."
+        )
+        if worst.get("CaptureMinimum") is not None:
+            result += (
+                " During the capture, page file use ranged from "
+                f"{page_file_percent(worst['CaptureMinimum'])}% to "
+                f"{page_file_percent(worst['CaptureMaximum'])}% of physical memory."
+            )
+    elif status == "Not Available" and worst.get("NotScoredReason"):
         reason = str(worst["NotScoredReason"])
         result = (
             f"{reason[:1].upper()}{reason[1:]}, so this area cannot be verified. "
@@ -753,6 +831,9 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
                 "sample_end": item.get("SampleEnd", ""),
                 "peak_violation_window": item.get("PeakViolationWindow", ""),
                 "not_scored_reason": item.get("NotScoredReason", ""),
+                "peak_since_restart": is_peak_since_restart(item.get("Counter", "")),
+                "capture_minimum": item.get("CaptureMinimum"),
+                "capture_maximum": item.get("CaptureMaximum"),
             }
             for item in ordered
         ],
@@ -771,6 +852,12 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
         "limit_text": limit,
         "range_floor": floor_ceiling[0] if floor_ceiling else "",
         "per_sample": packet,
+        # Memory Health is judged on the peak since restart. The capture range
+        # is context only.
+        "peak_since_restart": peak_basis,
+        "limit_value": limit_value(threshold) if peak_basis else "",
+        "capture_minimum": worst.get("CaptureMinimum"),
+        "capture_maximum": worst.get("CaptureMaximum"),
     }
 
 
@@ -795,8 +882,8 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
         findings,
         key=lambda item: (
             status_rank(item.get("Status", "")),
-            -int(item.get("Violations", 0)),
-            -float(item.get("ViolationPercent", 0)),
+            -violation_rank(item)[0],
+            -violation_rank(item)[1],
             -float(item.get("Maximum") or 0),
         ),
     )[:3]
@@ -845,6 +932,11 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
                 else "no samples recorded"
             )
             review_items.append(f"{item.get('Counter')} - Cannot Verify; {reason}")
+        elif is_peak_since_restart(item.get("Counter", "")):
+            review_items.append(
+                f"{item.get('Counter')} - {item.get('Status')}; "
+                f"peak since restart {page_file_percent(item.get('Maximum'))}"
+            )
         else:
             review_items.append(
                 f"{item.get('Counter')} - {item.get('Status')}; "
@@ -1234,8 +1326,13 @@ def load_and_normalize(csv_path: str) -> tuple[pd.DataFrame, list[str]]:
         if "Avg_Disk_ms_Transfer" in col:
             df[col] = df[col] * 1000
 
-    # Commit Limit is context for PRF-INF-09, not a counter to chart or score.
-    counter_cols = [col for col in counter_cols if "Commit_Limit" not in col]
+    # Commit Limit and Paging File % Usage are context for PRF-INF-09, not
+    # counters to chart or score.
+    counter_cols = [
+        col
+        for col in counter_cols
+        if "Commit_Limit" not in col and not is_page_file_usage_context(col)
+    ]
     return df, counter_cols
 
 
@@ -1352,6 +1449,26 @@ def analyze(
         v_pct = round(n_crit / n_samp * 100, 2) if n_samp > 0 else 0.0
         w_pct = round(n_warn / n_samp * 100, 2) if n_samp > 0 else 0.0
 
+        # Paging File % Usage Peak holds the highest use since the server last
+        # started, so every reading repeats one value that may predate the
+        # capture. It is judged on that peak. An average, a count of readings
+        # over the limit and a breach window would describe the capture, which
+        # this counter does not measure.
+        peak_basis = is_peak_since_restart(col)
+        capture_range: dict[str, float] = {}
+        if peak_basis:
+            overall = sample_status(max_val, thr)
+            usage_col = page_file_usage_column(df, col)
+            if usage_col:
+                in_capture = page_file_percent_of_memory(
+                    df[usage_col], df[commit_limit_column(df, col)], memory_gb
+                ).dropna()
+                if not in_capture.empty:
+                    capture_range = {
+                        "CaptureMinimum": round(float(in_capture.min()), 2),
+                        "CaptureMaximum": round(float(in_capture.max()), 2),
+                    }
+
         # Collect derived columns -- added via concat after the loop
         new_cols[f"{col}_RollingAvg"] = (
             analysis_df[col].rolling(window=rolling_window, min_periods=1).mean()
@@ -1366,7 +1483,7 @@ def analyze(
                 "Category": counter_category(col),
                 "Status": overall,
                 "Confidence": confidence_rating(col, mem_src, cpu_src, disk_src),
-                "Average": round(avg_val, 2),
+                "Average": None if peak_basis else round(avg_val, 2),
                 "Maximum": round(max_val, 2),
                 "PeakSampleTime": str(df.loc[analysis_df[col].idxmax(), "Time"]),
                 "RawSeriesDigest": hashlib.sha256(
@@ -1374,16 +1491,19 @@ def analyze(
                         analysis_df[col], index=False
                     ).values.tobytes()
                 ).hexdigest(),
-                "Violations": n_crit,
-                "ViolationPercent": v_pct,
-                "Warnings": n_warn,
-                "WarningPercent": w_pct,
+                "Violations": None if peak_basis else n_crit,
+                "ViolationPercent": None if peak_basis else v_pct,
+                "Warnings": None if peak_basis else n_warn,
+                "WarningPercent": None if peak_basis else w_pct,
                 "Samples": n_samp,
                 "Threshold": thr["note"] if thr else "No threshold defined",
                 "ThresholdSource": threshold_source(col, mem_src, cpu_src, disk_src),
                 "SampleStart": sample_start_str,
                 "SampleEnd": sample_end_str,
-                "PeakViolationWindow": peak_violation_window(analysis_df, col, thr),
+                "PeakViolationWindow": PEAK_SINCE_RESTART_WINDOW
+                if peak_basis
+                else peak_violation_window(analysis_df, col, thr),
+                **capture_range,
             }
         )
 
@@ -1494,11 +1614,13 @@ def export_excel(
 
     # ---- Findings ----------------------------------------------------------
     ws_find = wb.add_worksheet("Findings")
-    f_keys = (
-        [k for k in findings[0] if k not in {"PeakSampleTime", "RawSeriesDigest"}]
-        if findings
-        else []
-    )
+    hidden_keys = {
+        "PeakSampleTime",
+        "RawSeriesDigest",
+        "CaptureMinimum",
+        "CaptureMaximum",
+    }
+    f_keys = [k for k in findings[0] if k not in hidden_keys] if findings else []
     s_col = f_keys.index("Status") if "Status" in f_keys else -1
     write_header_row(ws_find, f_keys)
     write_data_rows(
@@ -1508,16 +1630,20 @@ def export_excel(
 
     # ---- Worst Offenders ---------------------------------------------------
     ws_worst = wb.add_worksheet("Worst Offenders")
+    # The Memory Health peak has no reading counts, so a failing status keeps
+    # it on this sheet.
     worst = sorted(
         [
             f
             for f in findings
-            if f["Status"] == "Not Available" or f["Violations"] > 0 or f["Warnings"] > 0
+            if f["Status"] in {"Not Available", "Critical", "Warning"}
+            or (f["Violations"] or 0) > 0
+            or (f["Warnings"] or 0) > 0
         ],
         key=lambda x: (
-            -x["Violations"],
-            -x["ViolationPercent"],
-            -x["Warnings"],
+            -violation_rank(x)[0],
+            -violation_rank(x)[1],
+            -(x["Warnings"] or 0),
             -(float(x["Maximum"]) if x["Maximum"] is not None else 0),
         ),
     )

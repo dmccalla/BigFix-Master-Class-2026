@@ -1128,6 +1128,8 @@ function srcPerfmonCaption(name, threshold){
   if(/context counter|~?5,?000\/s/.test(lower)) return 'Context counter. The 5,000 transfers/sec guide value is shown for reference. No pass/fail limit is applied.';
   if(/approach zero/.test(lower)) return 'Errors should approach zero.';
   if(/page file/.test(lower)) return 'Limit 5% page file use.';
+  // Memory Health is judged on the page file peak since the server last started.
+  if(/physical memory/.test(lower)) return `Peak since restart. Limit ${String(threshold).replace(/^limit\s*/i,'').replace(/\s*\(physical memory\)/i,'')} of physical memory.`;
   if(/cpu time/.test(lower)) return `Limit ${String(threshold).replace(/^limit\s*/i,'').replace(/\s*\(cpu time\)/i,'')} of CPU time.`;
   return `${String(threshold || '').replace(/^limit/i,'Limit').replace(/(\d)ms/i,'$1 ms')}.`.replace(/\.\.$/,'.');
 }
@@ -1142,7 +1144,10 @@ function buildPerfmon(d){
       <div style="font-size:64px;font-weight:700;color:${counterColors[res] || SRC_INK};margin-top:10px;">${srcText(peak)}</div>
       <div style="font-size:38px;margin-top:8px;">${srcText(res==='cannot'?(/memory/i.test(name)?'Physical memory not supplied. Earns 25 points.':'Cannot verify.'):srcPerfmonCaption(name, thr))}</div>
     </div>`).join('');
-  return srcHeader('PerfMon Counters', `${(d.counters || []).length} checks against thresholds &middot; values are capture averages`, right)
+  // A tile that shows a peak instead of a capture average is named here.
+  const peakAreas = (d.peakAreas || []).map(name => String(name || '').trim()).filter(Boolean);
+  const peakNote = peakAreas.length ? ` except ${peakAreas.join(' and ')}` : '';
+  return srcHeader('PerfMon Counters', `${(d.counters || []).length} checks against thresholds &middot; values are capture averages${peakNote}`, right)
     + miniScoreScale(score, color, 'Needs Attention')
     + srcRule(28)
     + srcEyebrow(`Checks against thresholds &middot; ${(d.counters || []).length} checks`, 30)

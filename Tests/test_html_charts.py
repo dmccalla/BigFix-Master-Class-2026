@@ -451,6 +451,26 @@ def test_perfmon_scorecard_keeps_exempt_header_and_simple_metric_cards() -> None
     assert "limit marker" not in section
 
 
+def test_perfmon_scorecard_names_the_area_judged_on_its_peak() -> None:
+    """Approved 12-10-2026: Memory Health shows the page file peak since the
+    last restart, so the subtitle names it and its tile says so."""
+    html = html_charts._build_html("perfmon", {}, card_width=960)
+    section = html[
+        html.index("function buildPerfmon") : html.index("function buildDashboard")
+    ]
+
+    assert (
+        "values are capture averages${peakNote}" in section
+        and "` except ${peakAreas.join(' and ')}`" in section
+    )
+    assert "(d.peakAreas || [])" in section
+    caption = html[html.index("function srcPerfmonCaption") :][:900]
+    assert (
+        "return `Peak since restart. Limit ${String(threshold).replace(/^limit\\s*/i,'')"
+        ".replace(/\\s*\\(physical memory\\)/i,'')} of physical memory.`;"
+    ) in caption
+
+
 def test_chart_template_uses_one_neutral_title_case_pill_grammar() -> None:
     html = html_charts._build_html("overview", {}, card_width=960)
     pill_css = html[html.index(".pill{") : html.index(".pill .dot")]

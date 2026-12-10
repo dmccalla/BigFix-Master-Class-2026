@@ -177,8 +177,13 @@ def test_observation_uses_short_threshold_text_for_memory() -> None:
     observations = get_perfmon_charts.build_perfmon_observations(findings, [])
     text = observations["sections"]["Memory Health"]["observation"]
 
-    assert "averaged 8.10% against a limit of 5% of physical memory." in text
-    assert "07/01/2026 10:00 to 07/01/2026 11:00" in text
+    # Memory Health is judged on the peak since restart (approved 12-10-2026).
+    assert (
+        "Page file use peaked at 12.2% of physical memory since the server last "
+        "started. The limit is 5%."
+    ) in text
+    assert "averaged" not in text
+    assert "07/01/2026" not in text
     assert "Physical memory" not in text
 
 
@@ -1797,7 +1802,7 @@ def test_critical_observation_states_measured_counts_without_estimating_duration
     over, total, percentage
 ):
     finding = {
-        "Counter": "Paging_File_Total_Usage_Peak",
+        "Counter": "Processor_Total_Privileged_Time",
         "Status": "Critical",
         "Average": 8.1,
         "Maximum": 12.2,
@@ -1811,7 +1816,7 @@ def test_critical_observation_states_measured_counts_without_estimating_duration
         "PeakViolationWindow": "06-14-2026 10:00 - 06-14-2026 11:00",
     }
     original = dict(finding)
-    result = get_perfmon_charts.observation_for_findings("Memory Health", [finding])
+    result = get_perfmon_charts.observation_for_findings("CPU Privileged Time", [finding])
     text = result["observation"]
     assert (
         f"{over} of {total} readings ({get_perfmon_charts.fmt_number(percentage)}%) were over the limit."
@@ -1822,3 +1827,144 @@ def test_critical_observation_states_measured_counts_without_estimating_duration
     assert "The other" not in text
     assert finding == original
     assert result["status"] == "Critical"
+
+
+def _memory_health_observations(status: str = "Critical", peak: float = 13.25) -> dict:
+    """The demo capture's Memory Health result, as get_perfmon_charts writes it."""
+    finding = {
+        "Counter": "Paging_File_Total_Usage_Peak",
+        "Category": "Memory",
+        "Status": status,
+        "Confidence": "Medium",
+        "Average": None,
+        "Maximum": peak,
+        "Violations": None,
+        "ViolationPercent": None,
+        "Warnings": None,
+        "WarningPercent": None,
+        "Samples": 60,
+        "Threshold": (
+            "Page file in use should be <= 5% of physical memory. Physical memory "
+            "of the analyzed system: 12 GB (the host the PerfMon capture is from, "
+            "which may differ from the root server)."
+        ),
+        "ThresholdSource": "Memory context: Parameter Supplied",
+        "SampleStart": "06-14-2026 20:17",
+        "SampleEnd": "06-14-2026 21:16",
+        "PeakViolationWindow": get_perfmon_charts.PEAK_SINCE_RESTART_WINDOW,
+        "CaptureMinimum": 7.82,
+        "CaptureMaximum": 12.13,
+    }
+    return get_perfmon_charts.build_perfmon_observations([finding], [])
+
+
+def test_memory_health_observed_cell_gives_the_peak_and_capture_range() -> None:
+    xml = inject_perfmon_charts.build_perfmon_summary_table_xml(
+        _memory_health_observations()
+    )
+    assert "peak since restart 13.2, capture range 7.8 to 12.1, 60 readings" in xml
+    assert "avg " not in xml
+    assert "readings over" not in xml
+
+
+def test_memory_health_counter_line_gives_only_the_peak() -> None:
+    section = _memory_health_observations()["sections"]["Memory Health"]
+    xml = inject_perfmon_charts.observation_paragraph_xml(section)
+    assert "Paging_File_Total_Usage_Peak: peak since restart 13.2." in xml
+    assert "average" not in xml
+    assert "over the limit" not in xml
+
+
+def test_memory_health_mini_report_row_uses_the_approved_wording() -> None:
+    rows = [
+        row
+        for row in inject_perfmon_charts.perfmon_automated_finding_rows(
+            _memory_health_observations()
+        )
+        if row[0] == "PRF-INF-09"
+    ]
+    assert rows == [
+        (
+            "PRF-INF-09",
+            "Memory Health",
+            "Fail. Page file use peaked at 13.2% of physical memory since the last "
+            "restart. The limit is 5%. See Memory Health.",
+        )
+    ]
+
+
+def test_memory_health_pass_uses_the_approved_wording() -> None:
+    """Approved 12-10-2026: the pass case opens "The standard was met." and
+    leaves PRF-INF-09 out of the Mini Report findings."""
+    observations = _memory_health_observations(status="OK", peak=3.0)
+    text = observations["sections"]["Memory Health"]["observation"]
+
+    assert text.startswith(
+        "The standard was met. Page file use peaked at 3.0% of physical memory "
+        "since the server last started. The limit is 5%. This counter holds its "
+        "peak until the next restart, so the peak may predate the capture. During "
+        "the capture, page file use ranged from 7.8% to 12.1% of physical memory."
+    )
+    assert "averaged" not in text
+    assert not [
+        row
+        for row in inject_perfmon_charts.perfmon_automated_finding_rows(observations)
+        if row[0] == "PRF-INF-09"
+    ]
+
+
+def test_memory_health_tile_shows_the_peak_and_names_it(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from Lib.Design import html_charts
+
+    captured: dict[str, object] = {}
+
+    def fake_render_chart(chart, data, output_path):
+        captured["data"] = data
+        Path(output_path).write_bytes(_TINY_PNG)
+
+    monkeypatch.setattr(html_charts, "render_chart", fake_render_chart)
+    inject_perfmon_charts.render_perfmon_scorecard(
+        _memory_health_observations(), tmp_path / "perfmon.png"
+    )
+
+    data = captured["data"]
+    memory = next(row for row in data["counters"] if row[0] == "Memory Health")
+    assert memory[1:4] == ["13.2%", "limit 5% (physical memory)", "fail"]
+    assert data["peakAreas"] == ["Memory Health"]
+
+
+def test_cannot_verify_memory_tile_is_not_called_a_peak(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from Lib.Design import html_charts
+
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        html_charts,
+        "render_chart",
+        lambda chart, data, path: captured.update(data=data),
+    )
+    inject_perfmon_charts.render_perfmon_scorecard(
+        {
+            "sections": {
+                "Memory Health": {
+                    "section": "Memory Health",
+                    "status": "Not Available",
+                    "threshold": "Page file in use should be <= 5% of physical memory.",
+                }
+            }
+        },
+        tmp_path / "perfmon.png",
+    )
+    assert captured["data"]["peakAreas"] == []
+
+
+def test_score_note_says_memory_health_uses_the_peak() -> None:
+    xml = inject_perfmon_charts.perfmon_score_method_note_xml()
+    assert (
+        "Each area section gives the peak and the number of readings over the "
+        "limit. Memory Health uses the page file peak since the server last "
+        "started. The NFR guide names this counter."
+    ) in xml

@@ -251,6 +251,34 @@ def test_run_log_stays_quiet_when_captures_agree_within_one_percent(tmp_path, ca
     assert "UDP status differs" not in capsys.readouterr().out
 
 
+def test_polling_rollup_ties_sort_by_network_and_natural_relay_name() -> None:
+    data = pd.DataFrame(
+        {
+            "Computer Name": ["a", "b"],
+            "Maximum Cycle Minutes": [30, 30],
+            "Average Cycle Minutes": [10, 10],
+            "Command Polling Enabled": ["1", "1"],
+        }
+    )
+    rows, _, _ = loop.process_rows(
+        data,
+        "Computer Name",
+        "Maximum Cycle Minutes",
+        "Average Cycle Minutes",
+        udp_data={
+            "a": {"receiving": "Yes", "relay": "relay10", "subnet": "10.24.10.0/24"},
+            "b": {"receiving": "Yes", "relay": "relay9", "subnet": "10.24.3.0/24"},
+        },
+        command_polling_enabled_column="Command Polling Enabled",
+    )
+    summary = loop.analyze_command_polling(rows)
+    assert [row[0] for row in summary.relay_rows] == ["relay9", "relay10"]
+    assert [row[0] for row in summary.subnet_rows] == [
+        "10.24.3.0/24",
+        "10.24.10.0/24",
+    ]
+
+
 def test_empty_relay_value_keeps_the_not_reported_group() -> None:
     data = pd.DataFrame(
         {

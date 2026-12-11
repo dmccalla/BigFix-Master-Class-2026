@@ -887,6 +887,45 @@ def test_load_udp_notification_summary_rolls_up_relay_and_subnet(
     ]
 
 
+def test_udp_rollup_ties_sort_by_network_and_natural_relay_name(
+    tmp_path: Path,
+) -> None:
+    udp_file = tmp_path / "udp-notification-results.csv"
+    udp_file.write_text(
+        "\n".join(
+            [
+                "Computer Name,IPv4 Addresses,Relay,Platform Health Check - Receiving UDP Pings",
+                "client-1,10.24.10.5,relay10,False",
+                "client-2,10.24.3.5,relay9,False",
+                "client-3,10.24.3.6,relay10,True",
+                "client-4,10.24.10.6,relay9,True",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    summary = loop.load_udp_notification_summary(udp_file)
+
+    assert summary is not None
+    assert [row[0] for row in summary.relay_rows] == ["relay9", "relay10"]
+    assert summary.subnet_rows == [
+        ["10.24.3.0/24", "1 / 2", "relay9"],
+        ["10.24.10.0/24", "1 / 2", "relay10"],
+    ]
+
+
+def test_group_sort_key_puts_networks_before_labels() -> None:
+    names = ["Unknown", "10.24.10.0/24", "Not reported", "10.24.3.0/24"]
+    assert sorted(names, key=loop._group_sort_key) == [
+        "10.24.3.0/24",
+        "10.24.10.0/24",
+        "Not reported",
+        "Unknown",
+    ]
+    names = ["relay10", "Relay2", "relay9"]
+    assert sorted(names, key=loop._group_sort_key) == ["Relay2", "relay9", "relay10"]
+
+
 def test_udp_notification_notes_explain_missing_rollup_data(
     tmp_path: Path,
 ) -> None:

@@ -2551,6 +2551,22 @@ def normalize_relay_name(value: Any) -> str:
     return text.casefold() or "Not reported"
 
 
+def _group_sort_key(name: str) -> tuple:
+    """Sort key for a relay or subnet group name.
+
+    IPv4 networks sort by address. Other names sort in natural order, so
+    relay9 comes before relay10. Labels such as "Not reported" sort after
+    the networks, so a network is never compared with text.
+    """
+    text = str(name or "").strip()
+    try:
+        return (0, ipaddress.IPv4Network(text, strict=False))
+    except ValueError:
+        # re.split with a group puts the digit runs at the odd positions.
+        parts = re.split(r"(\d+)", text.casefold())
+        return (1, [int(part) if i % 2 else part for i, part in enumerate(parts)])
+
+
 def ipv4_subnet_24(value: Any) -> str:
     text = str(value or "")
     for match in re.finditer(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", text):
@@ -2922,7 +2938,7 @@ def load_udp_notification_summary(path: Path | None) -> UdpNotificationSummary |
             -int(row[1].split("/", 1)[0].replace(",", "").strip()),
             -int(row[1].split("/", 1)[0].replace(",", "").strip())
             / max(int(row[1].split("/", 1)[1].replace(",", "").strip()), 1),
-            row[0].casefold(),
+            _group_sort_key(row[0]),
         )
     )
 
@@ -2936,7 +2952,9 @@ def load_udp_notification_summary(path: Path | None) -> UdpNotificationSummary |
             subnet_groups.setdefault(row["subnet"], []).append(row)
     subnet_rows: list[list[str]] = []
     for subnet, group in subnet_groups.items():
-        relays = sorted({row["relay"] for row in group if row["relay"]})
+        relays = sorted(
+            {row["relay"] for row in group if row["relay"]}, key=_group_sort_key
+        )
         reported_count = len(subnet_reported_groups.get(subnet, []))
         subnet_rows.append(
             [
@@ -2948,7 +2966,7 @@ def load_udp_notification_summary(path: Path | None) -> UdpNotificationSummary |
     subnet_rows.sort(
         key=lambda row: (
             -int(row[1].split("/", 1)[0].replace(",", "").strip()),
-            row[0].casefold(),
+            _group_sort_key(row[0]),
         )
     )
 
@@ -3491,7 +3509,7 @@ def _command_polling_group_rows(
             -_parse_int_text(row[7]),
             -_parse_int_text(row[6]),
             -(_parse_int_text(row[3]) + _parse_int_text(row[4])),
-            row[0].casefold(),
+            _group_sort_key(row[0]),
         )
     )
     return output

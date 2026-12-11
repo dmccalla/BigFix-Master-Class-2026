@@ -1151,6 +1151,46 @@ def test_perfmon_section_alias_finds_storage_operations_heading() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "heading", ["Packets Received Errors", "Packet Errors and Discards"]
+)
+def test_network_chart_heading_anchors_the_charts_before_and_after_rename(
+    heading: str,
+) -> None:
+    """P5, 12-11-2026: the template heading can be renamed in either order.
+
+    Both forms map to Network Health, and the charts go under the chart
+    heading, not above the Standard line.
+    """
+    assert inject_perfmon_charts.perfmon_section_key_for_text(heading) == (
+        "Network Health"
+    )
+    chart_heading = (
+        '<w:p><w:pPr><w:pStyle w:val="Heading4"/></w:pPr>'
+        f"<w:r><w:t>{heading}</w:t></w:r></w:p>"
+    )
+    doc_xml = (
+        '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>'
+        "<w:r><w:t>PerfMon Counters Analysis</w:t></w:r></w:p>"
+        '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr>'
+        "<w:r><w:t>Network Health</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>Standard: All values should be a flat line near zero."
+        "</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>Observation: Your observations go here.</w:t></w:r></w:p>"
+        + chart_heading
+        + '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr>'
+        "<w:r><w:t>Memory Health</w:t></w:r></w:p>"
+    )
+
+    _rids, insert_points, _media = inject_perfmon_charts.discover_perfmon_sections(
+        doc_xml, "<Relationships></Relationships>"
+    )
+
+    assert insert_points["Network Health"] == (
+        doc_xml.index(chart_heading) + len(chart_heading)
+    )
+
+
 def test_perfmon_duplicate_placeholder_rids_are_tracked_by_occurrence() -> None:
     doc_xml = (
         '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'

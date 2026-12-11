@@ -576,7 +576,14 @@ _SECTION_HEADING_KEYWORDS: dict[str, tuple[str, ...]] = {
     "CPU Privileged Time": ("CPU Privileged Time", "Privileged Time"),
     "CPU Utilization": ("CPU Utilization", "Processor Time"),
     "CPU Latency": ("CPU Latency", "Processor Queue Length"),
-    "Network Health": ("Network Health", "Packets Outbound", "Packets Received"),
+    # "Packet Errors" anchors the chart heading "Packet Errors and Discards".
+    # "Packets Received" anchors the older "Packets Received Errors".
+    "Network Health": (
+        "Network Health",
+        "Packets Outbound",
+        "Packets Received",
+        "Packet Errors",
+    ),
     "Memory Health": ("Memory Health", "Paging File", "Usage Peak"),
 }
 

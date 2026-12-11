@@ -336,9 +336,9 @@
 
 <?xml version="1.0" encoding="UTF-8"?>
 <BESAPI xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BESAPI.xsd">
-	<Query Resource="&quot;Number of External Sites: &quot; &amp; (number of bes sites as string)">
+	<Query Resource="&quot;Number of External Sites: &quot; &amp; (number of bes sites whose (external site flag of it) as string)">
 		<Result>
-			<Answer type="string">Number of External Sites: 42</Answer>
+			<Answer type="string">Number of External Sites: 41</Answer>
 		</Result>
 		<Evaluation>
 			<Time>0.423ms</Time>

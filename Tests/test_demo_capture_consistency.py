@@ -136,11 +136,16 @@ def test_loop_measurements_are_preserved_except_corrected_root_core_example():
         )
         original = list(csv.reader(io.StringIO(archive.read(name).decode("utf-8-sig"))))
     assert len(current) == len(original)
-    udp = current[0].index("Platform Health Check - Last UDP Ping")
+    # UDP status is not a loop measurement. The Receiving UDP Pings column
+    # follows the UDP capture (option 9a, 12-11-2026).
+    udp = {
+        current[0].index("Platform Health Check - Last UDP Ping"),
+        current[0].index("Platform Health Check - Receiving UDP Pings"),
+    }
     assert current[0] == original[0]
     for old, new in zip(original[1:], current[1:], strict=True):
         for column, (before, after) in enumerate(zip(old, new, strict=True)):
-            if column == udp:
+            if column in udp:
                 continue
             if (
                 META["expected_loop_rows"] == 13

@@ -16,7 +16,7 @@
     "loop_source_rows": 2537,
     "usable_loop_rows": 2477,
     "loop_not_reported": 60,
-    "udp_capture_rows": 2400,
+    "udp_capture_rows": 2537,
     "active_property_intervals": 244,
     "loop_csv_xml_parity": "passed",
     "udp_csv_xml_parity": "passed",
@@ -236,13 +236,13 @@
       "path": "Client_loop/Client_Loop_06-14-2026_2130.csv",
       "bytes_for_hash": 364267,
       "hash_mode": "utf8_lf",
-      "sha256": "76af5e29758014501ea8da6cb06cc90f7abeb52edd705282869df9b20706e8e0"
+      "sha256": "01800f5920e03cee0d3e369a70709204986b17060e4936dedbcbbf4a6a5ae711"
     },
     {
       "path": "Client_loop/Client_Loop_06-14-2026_2130.xml",
       "bytes_for_hash": 401941,
       "hash_mode": "utf8_lf",
-      "sha256": "ff881df0a769954e45dfdd87287704f112592ef5871664b8c75c88f1d526017e"
+      "sha256": "62538106b585c83a07030ca323d8907090dc9f8127bc7046f5080330fa39d7c4"
     },
     {
       "path": "Client_loop/top10-query-results.csv",
@@ -252,15 +252,15 @@
     },
     {
       "path": "Client_loop/udp-notification-results.csv",
-      "bytes_for_hash": 152787,
+      "bytes_for_hash": 161653,
       "hash_mode": "utf8_lf",
-      "sha256": "eebc6c77c02de0b2b2b4468494607a665aeadec733b51d69776037cdd65013b0"
+      "sha256": "979eb44dc6bd6271a80140245cb7b3bab53e1439cee9e68c64779242624f8f9a"
     },
     {
       "path": "Client_loop/UDP_Notifications_06-14-2026_2130.xml",
-      "bytes_for_hash": 244164,
+      "bytes_for_hash": 258236,
       "hash_mode": "utf8_lf",
-      "sha256": "103d7d52af0d95258d5ab7b872553d09cdb0c568a389d51098c2a78cb733120d"
+      "sha256": "052f1428cb503d7e7896d70a20177eb2ee710f1f318cf6f8d4d3a121de0da7b1"
     },
     {
       "path": "Deployment_Healthcheck_Dashboard/Deployment_Healthcheck_Dashboard_BFROOT1_06-14-2026_2018.xml",
@@ -312,15 +312,15 @@
     },
     {
       "path": "Deployment_Information/Content/Content_Info_BFROOT1_06-14-2026_0821.log",
-      "bytes_for_hash": 8486,
+      "bytes_for_hash": 8572,
       "hash_mode": "utf8_lf",
-      "sha256": "5fdf62ff1b05e71b7b6a0df38c316d50c2a70d7387d100cd7d833df7189252d5"
+      "sha256": "649227d81deaa9b9b4168218e104518bd1f5c4083f9e81843dd70f1cca6bcf8b"
     },
     {
       "path": "Deployment_Information/Content/Content_Info_BFROOT1_06-14-2026_0821.xml",
-      "bytes_for_hash": 39129,
+      "bytes_for_hash": 39346,
       "hash_mode": "utf8_lf",
-      "sha256": "b260788b8d38099d3a6278d413da087b514959d16203f0fa8f11136f5d8a12d4"
+      "sha256": "adaf9d34d839dec373ac78c3de13015305c06eaac8a38724fe96b90ba60325ca"
     },
     {
       "path": "Deployment_Information/Content/Property_Info_BFROOT1_06-14-2026_0821.log",
@@ -408,15 +408,15 @@
     },
     {
       "path": "Deployment_Overview_Dashboard/Deployment_Overview_Dashboard_BFROOT1_06-14-2026_2018.xml",
-      "bytes_for_hash": 20342,
+      "bytes_for_hash": 20375,
       "hash_mode": "utf8_lf",
-      "sha256": "c3ab6d53e4ac3882df2ffe81bc059a197b5831a222d30cdaa8cdbe1dde0613ae"
+      "sha256": "e86f6e322ebdc0c6bcba2e1d13d7668f3570ba377db1a5d3871a45257ef94436"
     },
     {
       "path": "Deployment_Overview_Dashboard/Deployment_Overview_Dashboard_Data.log",
       "bytes_for_hash": 996,
       "hash_mode": "utf8_lf",
-      "sha256": "97f5244e9eb9e1d19d75759612d6418ea178a5e19a4e86e15804f404c666f035"
+      "sha256": "333e6bd948f8b83e4e9b5858ca5014f3dc4cbecafec1e26af39b0d3d70ccb4be"
     },
     {
       "path": "FillDB_Performance/FillDBPerf_analysis.csv",
@@ -744,9 +744,9 @@
     },
     {
       "path": "SQL/SQL_Information/localhost_06142026_sql_deadlock_info.csv",
-      "bytes_for_hash": 1582,
+      "bytes_for_hash": 124,
       "hash_mode": "utf8_lf",
-      "sha256": "77e419cc64a5eec7235215f909ba2c082a4573d22687f570a6dda0239b0aee56"
+      "sha256": "38d0a9ec78f4b6ad5807b1e4214969ee420e622fa883c8dee0bd54530fc1e716"
     },
     {
       "path": "SQL/SQL_Information/localhost_06142026_sql_frag_levels.csv",
@@ -771,12 +771,6 @@
       "bytes_for_hash": 618,
       "hash_mode": "utf8_lf",
       "sha256": "41846f5185da6e3b51c1eb3d266dc49b7e50a39ae39e8b19e95f0bde22fef2c2"
-    },
-    {
-      "path": "SQL/SQL_Information/localhost_06142026_sql_package_cache.csv",
-      "bytes_for_hash": 182334,
-      "hash_mode": "utf8_lf",
-      "sha256": "46f2fd9efda53de772fa02d641fd783e1e3a1ed79960a5c59a52a88420903300"
     },
     {
       "path": "SQL/SQL_Information/localhost_06142026_sql_registrations.csv",

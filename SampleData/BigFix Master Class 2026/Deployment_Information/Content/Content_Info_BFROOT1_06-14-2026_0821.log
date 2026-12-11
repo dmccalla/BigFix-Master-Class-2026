@@ -22,7 +22,7 @@ Total Number of Master Operator Fixlets and Tasks: 20
 Total Number of Master Operator Analyses: 3
 Number of Automatic Computer Groups: 1
 Number of Manual Computer Groups: 0
-Number of External Sites: 42
+Number of External Sites: 41
 Number of Custom Sites: 14
 Names of External Sites: ActionSite, Advanced Patching, BES Asset Discovery, BES Inventory and License, BES Support, BigFix Application Control, BigFix Client Compliance (IPSec Framework), BigFix Client Compliance Configuration, BigFix Insights for Vulnerability Remediation, BigFix Inventory, BigFix Inventory Discovery, BigFix Reports, BigFix Scanner, CyberFOCUS, DISA STIG Checklist for RHEL 9, DISA STIG Checklist for Windows 11, DISA STIG Checklist for Windows 2022, DISA STIG Checklist for Windows 2025, DISA checklist for Windows server 2019 STIG, Enterprise Security, Insights, Known Exploited Vulnerabilities Content Pack, Known Exploited Vulnerabilities Content Pack for NIX, Known Exploited Vulnerabilities Content Pack for Windows, NIS2 Checklist for Windows Workstation, NIST 800_53 Checklist for Windows Server, NIST 800_53 Checklist for Windows Workstation, OS Deployment and Bare Metal Imaging, Patching Support, SCM Reporting, Server Automation, Software Distribution, Universal Checklist for Windows Server, Universal Checklist for Windows Workstation, Updates for Linux Applications Middleware, Updates for Mac Applications, Updates for Mac Applications Extended, Updates for NIX Applications Extended, Updates for Windows Applications, Updates for Windows Applications Extended, Vulnerabilities to Windows Systems, Vulnerability Reporting
 Names of Custom Sites: Bethesda, BigFix Platform Health Audit, BigFix Platform Health Audit Dev, BigFix Platform Health Audit QA, BigFix Settings, BigFix Workbench Dev, BigFix Workbench Test, BigFix Workbench UAT, Duncan, Performance and Config Analysis, Repo of Random Things, Staples, Superman, Test 1
@@ -230,6 +230,11 @@ NIST 800_53 Checklist for Windows Server
 1631
 Mon, 07 Apr 2025 12:44:23 -0400
 http://sync.bigfix.com/cgi-bin/bfgather/nist800_53_windowsserver
+BigFix Reports
+1
+0
+Not Reported
+http://sync.bigfix.com/cgi-bin/bfgather/bigfixreports
  
 //===== CUSTOM SITES INFORMATION  ==================================
 Column Headers: Site Name, Number of Subscribed Computers, Number of Fixlets Within the Site, Number of Writers to Site, Number of Readers to Site, Number of Owners to Site

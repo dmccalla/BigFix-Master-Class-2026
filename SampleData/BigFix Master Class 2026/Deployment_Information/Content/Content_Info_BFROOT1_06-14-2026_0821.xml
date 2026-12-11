@@ -312,9 +312,9 @@
 
 <?xml version="1.0" encoding="UTF-8"?>
 <BESAPI xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BESAPI.xsd">
-	<Query Resource="&quot;Number of External Sites: &quot; &amp; (number of bes sites as string)">
+	<Query Resource="&quot;Number of External Sites: &quot; &amp; (number of bes sites whose (external site flag of it) as string)">
 		<Result>
-			<Answer type="string">Number of External Sites: 42</Answer>
+			<Answer type="string">Number of External Sites: 41</Answer>
 		</Result>
 		<Evaluation>
 			<Time>0.163ms</Time>
@@ -442,7 +442,7 @@
 
 <?xml version="1.0" encoding="UTF-8"?>
 <BESAPI xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BESAPI.xsd">
-	<Query Resource="(display name of it,version of it as string,number of subscribed computers of it as string,(if exists modification times of fixlets whose (exist modification time of it) of it then (maximum of modification times of fixlets whose (exist modification time of it) of it) as string else &quot;Not Reported&quot;),url of it) of unique values of  sites of bes fixlets whose (NOT (Custom Flag of it) AND (NOT (custom site flag of it)) AND (NOT (operator site flag of it)))">
+	<Query Resource="(display name of it,version of it as string,number of subscribed computers of it as string,(if exists modification times of fixlets whose (exist modification time of it) of it then (maximum of modification times of fixlets whose (exist modification time of it) of it) as string else &quot;Not Reported&quot;),url of it) of bes sites whose (external site flag of it)">
 		<Result>
 			<Tuple>
 				<Answer type="string">BES Support</Answer>
@@ -723,6 +723,13 @@
 				<Answer type="string">1631</Answer>
 				<Answer type="string">Mon, 07 Apr 2025 12:44:23 -0400</Answer>
 				<Answer type="string">http://sync.bigfix.com/cgi-bin/bfgather/nist800_53_windowsserver</Answer>
+			</Tuple>
+			<Tuple>
+				<Answer type="string">BigFix Reports</Answer>
+				<Answer type="string">1</Answer>
+				<Answer type="string">0</Answer>
+				<Answer type="string">Not Reported</Answer>
+				<Answer type="string">http://sync.bigfix.com/cgi-bin/bfgather/bigfixreports</Answer>
 			</Tuple>
 		</Result>
 		<Evaluation>

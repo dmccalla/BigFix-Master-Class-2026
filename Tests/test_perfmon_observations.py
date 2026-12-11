@@ -1637,17 +1637,67 @@ def test_unsupplied_memory_priority_item_names_the_reason() -> None:
     ]
 
 
-def test_supplied_value_confidence_sentence_is_accurate() -> None:
-    observations = get_perfmon_charts.build_perfmon_observations(
-        _supplied_cpu_and_unsupplied_memory_findings(), []
+def test_cpu_latency_confidence_follows_its_fixed_threshold() -> None:
+    """P2, 12-11-2026: the CPU Latency limit is fixed at 4. A supplied
+    processor count does not change it, so it adds no caveat."""
+    findings = _supplied_cpu_and_unsupplied_memory_findings()
+    observations = get_perfmon_charts.build_perfmon_observations(findings, [])
+
+    queue = next(f for f in findings if f["Counter"] == "System_Processor_Queue_Length")
+    assert queue["Confidence"] == "High"
+    assert queue["ThresholdSource"] == "Fixed NFR threshold"
+    text = observations["sections"]["CPU Latency"]["observation"]
+    assert "Confidence is" not in text
+
+
+def _disk_queue_observation(counter: str) -> tuple[dict, str]:
+    df = pd.DataFrame(
+        {
+            "Time": pd.date_range("2026-08-18 07:00", periods=3, freq="min"),
+            counter: [0.2, 0.4, 0.3],
+        }
+    )
+    _chart_df, findings = get_perfmon_charts.analyze(
+        df,
+        [counter],
+        memory_gb=12,
+        disk_count=2,
+        vm=False,
+        rolling_window=10,
+        pct=0.98,
+        pad=1.15,
+        sample_start_str="08-18-2026 07:00",
+        sample_end_str="08-18-2026 07:02",
+        mem_src="Parameter Supplied",
+        cpu_src="Parameter Supplied",
+        disk_src="Parameter Supplied",
+    )
+    observations = get_perfmon_charts.build_perfmon_observations(findings, [])
+    return findings[0], observations["sections"]["Storage Queue Depth"]["observation"]
+
+
+def test_total_disk_queue_keeps_the_supplied_value_caveat() -> None:
+    """The _Total queue limit scales with the supplied disk count."""
+    finding, text = _disk_queue_observation(
+        "PhysicalDisk_Total_Current_Disk_Queue_Length"
     )
 
-    text = observations["sections"]["CPU Latency"]["observation"]
+    assert finding["Confidence"] == "Medium"
+    assert finding["ThresholdSource"] == "Disk context: Parameter Supplied"
     assert (
         "Confidence is medium because one or more hardware context values were "
         "supplied or inferred and not detected from the capture."
     ) in text
     assert "inferred or not supplied" not in text
+
+
+def test_per_disk_queue_has_no_caveat() -> None:
+    """A per-disk queue limit is fixed at 1, whatever the disk count."""
+    finding, text = _disk_queue_observation("PhysicalDisk_0_C_Current_Disk_Queue_Length")
+
+    assert finding["Confidence"] == "High"
+    assert finding["ThresholdSource"] == "Fixed threshold"
+    assert "Confidence is" not in text
 
 
 def test_hardware_context_reads_not_supplied_once() -> None:

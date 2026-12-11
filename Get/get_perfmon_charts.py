@@ -328,6 +328,15 @@ def counter_category(name: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def is_total_disk_queue(name: str) -> bool:
+    """The _Total disk queue, the one threshold the disk count scales.
+
+    Per-disk queue instances keep a fixed limit of 1, so the disk count does
+    not affect them.
+    """
+    return "Disk" in name and "Queue_Length" in name and "_Total_" in name
+
+
 def get_threshold(
     name: str,
     memory_gb: int = 0,
@@ -365,7 +374,7 @@ def get_threshold(
     # because queued work parallelizes across spindles. (System Processor Queue
     # Length has no "Disk" in its name, so it is excluded here and handled below.)
     if "Disk" in name and "Queue_Length" in name:
-        if "_Total_" in name and disk_count > 0:
+        if is_total_disk_queue(name) and disk_count > 0:
             return {
                 "type": "max",
                 "critical": disk_count,
@@ -503,10 +512,10 @@ def sample_status(value, threshold: dict | None) -> str:
 def threshold_source(name: str, mem_src: str, cpu_src: str, disk_src: str) -> str:
     if "Usage_Peak" in name:
         return f"Memory context: {mem_src}"
+    if is_total_disk_queue(name):
+        return f"Disk context: {disk_src}"
     if "Processor_Queue_Length" in name:
         return "Fixed NFR threshold"
-    if "Disk_Queue" in name:
-        return f"Disk context: {disk_src}"
     return "Fixed threshold"
 
 
@@ -973,13 +982,15 @@ def export_perfmon_observations(observations: dict, chart_folder: str | Path) ->
 
 
 def confidence_rating(name: str, mem_src: str, cpu_src: str, disk_src: str) -> str:
+    """Confidence follows the threshold. Only a threshold built from a hardware
+    context value can lose confidence: Memory Health uses physical memory and
+    the _Total disk queue uses the disk count. Every other limit is fixed.
+    """
     high = {"Detected from BLG"}
     medium = {"User Supplied", "Parameter Supplied"}
     if "Usage_Peak" in name:
         src = mem_src
-    elif "Processor_Queue_Length" in name:
-        src = cpu_src
-    elif "Disk_Queue" in name:
+    elif is_total_disk_queue(name):
         src = disk_src
     else:
         return "High"

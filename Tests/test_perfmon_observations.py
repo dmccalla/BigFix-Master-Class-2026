@@ -1491,7 +1491,7 @@ def test_perfmon_automated_findings_table_matches_scorecard_ids() -> None:
         (
             "PRF-INF-09",
             "Memory Health",
-            "Cannot Verify. Page file in use should be 5% of physical memory or less. "
+            "Cannot Verify. Page file in use should be 5% or less of physical memory. "
             "Physical memory was not supplied, so this area cannot be verified. Cannot "
             "Verify earns 25 points in the score. See Memory Health.",
         ),

@@ -1192,7 +1192,13 @@ def perfmon_finding_context(section_data: dict) -> str:
     see = f" See {section}." if section else ""
 
     if status == "Not Available":
-        note = re.sub(r"should be <= ([^.]+)\.", r"should be \1 or less.", threshold)
+        # "or less" follows the number, as in the Assessment by Area table:
+        # "5% or less of physical memory" (approved 12-11-2026).
+        note = re.sub(
+            r"should be <= (\d+(?:\.\d+)?%?)([^.]*)\.",
+            r"should be \1 or less\2.",
+            threshold,
+        )
         if note and "Cannot Verify" in note:
             return f"{label}. {note}{see}"
         return (

@@ -192,7 +192,8 @@ def test_content_chart_names_the_active_measure_and_retains_relevant_counts(
     assert rows["Active analyses"]["count"] == 140
     assert rows["Active properties"]["count"] == 877
     text = _text(Document(output))
-    assert "121 relevant of 6,702 total. 140 active." in text
+    assert "6,702 total. 140 active." in text
+    assert "121 relevant" not in text
     assert "877 active, 34 with the BigFix custom flag" in text
 
 

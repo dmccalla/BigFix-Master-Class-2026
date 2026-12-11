@@ -280,7 +280,7 @@ def test_parse_actionsite_pressure_from_deployment_logs(tmp_path: Path) -> None:
         ],
         [
             "Analyses",
-            "121 relevant of 6,702 total. 140 active.",
+            "6,702 total. 140 active.",
             "Healthy",
             "Healthy at 10,000 total or fewer and 500 active or fewer. Review if either is over threshold.",
         ],
@@ -1090,6 +1090,6 @@ def test_relevant_counts_name_the_content_capture(tmp_path: Path) -> None:
         "Fixlets: 5,701 relevant of 34,130. Tasks: 1,008 relevant of 2,144."
     )
     assert values["Analyses"] == (
-        "121 relevant of 6,702 total, as of the 06-14-2026 14:50 capture. 140 active."
+        "6,702 total, as of the 06-14-2026 14:50 capture. 140 active."
     )
     assert values["Subscribed sites"] == "80 total (57 external, 23 custom)"

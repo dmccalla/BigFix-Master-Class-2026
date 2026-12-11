@@ -1372,15 +1372,17 @@ def _fixlets_tasks_value(pressure: ActionSitePressure) -> str:
 
 
 def _analyses_value(pressure: ActionSitePressure) -> str:
+    """The analyses total and the Activated Analyses count. The task's
+    numerator beside the total also counts active analyses, so it is left out
+    to keep two different active counts from printing side by side."""
     if pressure.analyses_total_count is None and pressure.active_analyses_count is None:
         return "Not detected"
-    relevant_total = (
+    total = (
         "not detected"
         if pressure.analyses_total_count is None
-        else f"{_count_or_zero(pressure.analyses_relevant_count)} relevant of "
-        f"{pressure.analyses_total_count:,} total{_content_as_of(pressure)}"
+        else f"{pressure.analyses_total_count:,} total{_content_as_of(pressure)}"
     )
-    return f"{relevant_total}. {_count_or_zero(pressure.active_analyses_count)} active."
+    return f"{total}. {_count_or_zero(pressure.active_analyses_count)} active."
 
 
 def _properties_value(pressure: ActionSitePressure) -> str:

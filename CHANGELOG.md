@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Lab Guide: the PerfMon table names both disk queue counters for
+  PRF-INF-01. The CPU and memory standards no longer say aggregate.
 - Report accuracy fixes shared with the main Workbench:
   - PerfMon Memory Health is judged on the page file peak since the last
     restart, and the capture range is shown beside it. The Mini Report,

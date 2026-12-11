@@ -1735,6 +1735,13 @@ def evaluation_frequency_lead(
             "active analysis properties",
         )
     else:
+        counted = len(summary.counted_retrieved)
+        retrieved = _counted_phrase(counted, "retrieved property", "retrieved properties")
+        # Say so when reserved properties were left out of the count.
+        if counted and counted < len(summary.retrieved):
+            retrieved += (
+                " that is not reserved" if counted == 1 else " that are not reserved"
+            )
         population = (
             _counted_phrase(
                 len(summary.properties),
@@ -1742,11 +1749,7 @@ def evaluation_frequency_lead(
                 "active analysis properties",
             )
             + " and "
-            + _counted_phrase(
-                len(summary.counted_retrieved),
-                "retrieved property",
-                "retrieved properties",
-            )
+            + retrieved
         )
     form = "graphic" if graphic else "table"
     unit = "bar" if graphic else "row"

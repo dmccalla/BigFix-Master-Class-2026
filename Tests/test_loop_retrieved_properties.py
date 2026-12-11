@@ -320,6 +320,16 @@ def test_both_notes_name_retrieved_properties_only_when_captured(
             "This table counts 2 properties: the 2 active analysis properties and no retrieved "
             "properties. Each row",
         ),
+        (
+            RETRIEVED[1:3],
+            "This table counts 3 properties: the 2 active analysis properties and the 1 "
+            "retrieved property that is not reserved. Each row",
+        ),
+        (
+            RETRIEVED,
+            "This table counts 6 properties: the 2 active analysis properties and the 4 "
+            "retrieved properties that are not reserved. Each row",
+        ),
     ],
 )
 def test_lead_counts_read_naturally(retrieved: list[tuple], opening: str) -> None:

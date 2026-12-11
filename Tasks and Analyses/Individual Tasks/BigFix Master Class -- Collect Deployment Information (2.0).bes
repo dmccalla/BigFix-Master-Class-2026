@@ -268,7 +268,7 @@ waithidden cmd.exe /C mkdir "{parameter "diOperatorsFolder"}"
 //*     WHY THIS TASK USES POWERSHELL  (read this before reviewing the helper below)
 //*
 //*     - PowerShell is used in ONE place: a helper script, DeploymentApiRequest.ps1, written to the
-//*       Tools folder and run once per step (187 calls: 1 Init, 1 Login, 184 Requests, 1 Finish).
+//*       Tools folder and run once per step (188 calls: 1 Init, 1 Login, 185 Requests, 1 Finish).
 //*       Everything else in this task is ActionScript, cmd.exe and the IEM CLI.
 //*
 //*     - WHY IT IS NEEDED. ActionScript can start a program and read its exit code. It cannot read an
@@ -281,7 +281,7 @@ waithidden cmd.exe /C mkdir "{parameter "diOperatorsFolder"}"
 //*     - WHAT IT DOES NOT DO. It makes no network connection of its own. It only starts the local
 //*       IEM CLI whose path this task passes in. It never receives the user name or password (the task
 //*       logs in with iem login). It does not download or run any other code. It does not change the
-//*       queries: each relevance query is passed through unchanged and a test locks all 182 by hash.
+//*       queries: each relevance query is passed through unchanged and a test locks all 183 by hash.
 //*       It does not change system settings. It writes only the capture files, the Diagnostics folder
 //*       and one temporary response file that it deletes.
 //*

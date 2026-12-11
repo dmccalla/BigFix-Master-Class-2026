@@ -490,7 +490,7 @@ function New-RunContext {{
         SelectedSections = $selected; SelectionProvided = ($SelectedSections -ne '')
         PlannedRequests = $planned; PauseSeconds = $PauseSeconds; DataLogs = $DataLogs
         HelperSha256 = $helperHash
-        QueryContractSha256 = '33aa7316c8960dc838b1b0658b1c6e11dde79492d0cf9918de2f6e2300e0351a'
+        QueryContractSha256 = '626361c3306905ae6745ef918381e99ff2dd815b97f09095125494b1ed428c3d'
         QueryEngine = 'Root API automatic selection; engine identity/version not observed'
         RequestWallTimeMs = 0; PausesScheduled = 0; ServerEvaluationMs = 0
         ParsedEvaluationCount = 0; UnparsedEvaluationCount = 0
@@ -2263,8 +2263,8 @@ if {exit code of action != 0}
 exit {exit code of action}
 endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
-// DI-070  Number of Subnets With Over One Computer
-waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20Subnets%20With%20Over%20One%20Computer%3A%20%22%20%26%20%28if%20%28exists%20bes%20properties%20%22subnet%20address%22%29%20then%20%28number%20of%20unique%20values%20whose%20%28multiplicity%20of%20it%20%3E%202%29%20of%20values%20of%20results%20whose%20%28not%20error%20flag%20of%20it%20and%20exists%20value%20of%20it%29%20of%20bes%20properties%20%22subnet%20address%22%29%20else%200%29%20as%20string" -Capture "{parameter "clientInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 70 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
+// DI-070  Number of Subnets With More Than Two Computers
+waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20Subnets%20With%20More%20Than%20Two%20Computers%3A%20%22%20%26%20%28if%20%28exists%20bes%20properties%20%22subnet%20address%22%29%20then%20%28number%20of%20unique%20values%20whose%20%28multiplicity%20of%20it%20%3E%202%29%20of%20values%20of%20results%20whose%20%28not%20error%20flag%20of%20it%20and%20exists%20value%20of%20it%29%20of%20bes%20properties%20%22subnet%20address%22%29%20else%200%29%20as%20string" -Capture "{parameter "clientInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 70 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
 endif
@@ -3536,8 +3536,8 @@ if {exit code of action != 0}
 exit {exit code of action}
 endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
-// DI-133  Number of Actived Properties
-waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20Actived%20Properties%3A%20%22%20%26%20number%20of%20properties%20of%20bes%20fixlets%20whose%20%28analysis%20flag%20of%20it%20AND%20exists%20activation%20of%20it%20AND%20exists%20active%20flags%20of%20activations%20of%20it%29%20as%20string" -Capture "{parameter "contentInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 133 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
+// DI-133  Number of Activated Properties
+waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20Activated%20Properties%3A%20%22%20%26%20number%20of%20properties%20of%20bes%20fixlets%20whose%20%28analysis%20flag%20of%20it%20AND%20exists%20activation%20of%20it%20AND%20exists%20active%20flags%20of%20activations%20of%20it%29%20as%20string" -Capture "{parameter "contentInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 133 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
 endif

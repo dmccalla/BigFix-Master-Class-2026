@@ -42,7 +42,7 @@ to 180. The five-second pacing and existing failure policy are unchanged.
 
 Query-contract SHA-256, recomputed from the ordered encoded queries and capture
 destinations in the standalone task and checked against the helper:
-`33aa7316c8960dc838b1b0658b1c6e11dde79492d0cf9918de2f6e2300e0351a`.
+`626361c3306905ae6745ef918381e99ff2dd815b97f09095125494b1ed428c3d`.
 
 ## Component version queries, 2026-11-11
 

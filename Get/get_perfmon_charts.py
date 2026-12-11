@@ -28,6 +28,7 @@ Requirements:
 """
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import math
@@ -86,8 +87,11 @@ _SUBPROCESS_KWARGS = hidden_subprocess_kwargs()
 # Counters to extract from BLG
 # ---------------------------------------------------------------------------
 COUNTERS = [
-    # PRF-INF-01: Storage Queue Depth
+    # PRF-INF-01: Storage Queue Depth. Current is one instant per reading. Avg.
+    # is the mean queue across the interval, so it catches a backlog between
+    # readings. The area takes its worst counter (M4, 12-11-2026).
     r"\PhysicalDisk(*)\Current Disk Queue Length",
+    r"\PhysicalDisk(*)\Avg. Disk Queue Length",
     # PRF-INF-02: Storage Latency  (rendered as Avg. Disk ms/Transfer after x1000)
     r"\PhysicalDisk(*)\Avg. Disk sec/Transfer",
     # PRF-INF-03: Storage Operations/Second
@@ -202,6 +206,16 @@ def violation_rank(item: dict) -> tuple[int, float]:
     ):
         return int(item.get("Samples") or 0), 100.0
     return int(violations or 0), float(percent or 0)
+
+
+def instance_rank(item: dict) -> int:
+    """Break a tie between equal counters: the _Total instance first.
+
+    On a 1-disk host the _Total and per-disk instances read the same. A BLG run
+    and a CSV list them in different orders, so without this the two inputs
+    could name a different worst counter.
+    """
+    return 0 if "_Total_" in str(item.get("Counter", "")) else 1
 
 
 def page_file_usage_column(df: pd.DataFrame, peak_col: str) -> str | None:
@@ -677,6 +691,7 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
             -violation_rank(item)[1],
             -int(item.get("Warnings") or 0),
             -float(item.get("Maximum") or 0),
+            instance_rank(item),
         ),
     )
     worst = ordered[0]
@@ -894,6 +909,7 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
             -violation_rank(item)[0],
             -violation_rank(item)[1],
             -float(item.get("Maximum") or 0),
+            instance_rank(item),
         ),
     )[:3]
 
@@ -1080,6 +1096,7 @@ _CHART_FILENAME_SUFFIXES = (
     "Packets_Received_Discarded",
     "Packets_Received_Errors",
     "Current_Disk_Queue_Length",
+    "Avg_Disk_Queue_Length",
     "Avg_Disk_ms_Transfer",
     "Disk_Transfers_sec",
     "Processor_Queue_Length",
@@ -1300,15 +1317,35 @@ def blg_to_csv(
 # ---------------------------------------------------------------------------
 
 
+def is_extracted_counter(column: str) -> bool:
+    """Return whether a relog CSV column is one of COUNTERS.
+
+    A BLG run extracts only COUNTERS. A CSV can hold every counter in the
+    capture, so the CSV path keeps the same set and both give one result.
+    """
+    path = re.sub(r"^\\\\[^\\]+", "", str(column))
+    # pandas renames a repeated column "name.1". It is still the same counter.
+    path = re.sub(r"\.\d+$", "", path)
+    return any(fnmatch.fnmatchcase(path, pattern) for pattern in COUNTERS)
+
+
 def load_and_normalize(csv_path: str) -> tuple[pd.DataFrame, list[str]]:
     """
     Load relog CSV, clean column names, parse timestamps, convert sec->ms.
     Returns (df, counter_col_names).
     """
     raw = pd.read_csv(csv_path, low_memory=False)
+    time_col = raw.columns[0]
+    raw = raw[
+        [time_col]
+        + [
+            col
+            for col in raw.columns[1:]
+            if not str(col).startswith("\\") or is_extracted_counter(col)
+        ]
+    ]
     cols = list(raw.columns)
     perfmon_hosts = perfmon_hosts_from_columns(cols)
-    time_col = cols[0]
 
     include_host = len(perfmon_hosts) > 1
     seen_counter_names: dict[str, int] = {}

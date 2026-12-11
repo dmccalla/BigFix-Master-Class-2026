@@ -1142,6 +1142,99 @@ def test_combined_disk_instance_is_not_cloned_per_drive(tmp_path) -> None:
     )
 
 
+def test_avg_disk_queue_is_scored_charted_and_placed(tmp_path) -> None:
+    """M4, 12-11-2026: Storage Queue Depth reads Current and Avg. Disk Queue
+    Length and takes its worst counter. Both charts go under the area,
+    Current first, _Total before each disk."""
+    quiet = [0.1 + 0.1 * (index % 3) for index in range(30)]
+    busy = [3.0 + 0.5 * (index % 2) for index in range(30)]
+    csv_path = tmp_path / "queues.csv"
+    _write_relog_csv(
+        csv_path,
+        {
+            r"\\BFTEST\PhysicalDisk(_Total)\Current Disk Queue Length": quiet,
+            r"\\BFTEST\PhysicalDisk(0 C:)\Current Disk Queue Length": quiet,
+            r"\\BFTEST\PhysicalDisk(_Total)\Avg. Disk Queue Length": busy,
+            r"\\BFTEST\PhysicalDisk(0 C:)\Avg. Disk Queue Length": busy,
+        },
+    )
+    charts = _run_perfmon_charts_on_csv(csv_path, tmp_path / "queues.xlsx")
+
+    observations = json.loads(
+        (charts / "perfmon_observations.json").read_text(encoding="utf-8")
+    )
+    queue = observations["sections"]["Storage Queue Depth"]
+    assert queue["status"] == "Critical"
+    assert queue["worst_counter"].endswith("_Avg_Disk_Queue_Length")
+    assert len(queue["counters"]) == 4
+
+    png_files = inject_perfmon_charts.scan_chart_folder(charts)
+    by_section = inject_perfmon_charts.section_pngs_for_append(
+        inject_perfmon_charts.map_patterns_to_pngs(png_files)
+    )
+    assert [p.name for p in by_section["Storage Queue Depth"]] == [
+        "PhysicalDisk_Total_Current_Disk_Queue_Length.png",
+        "PhysicalDisk_0_C_Current_Disk_Queue_Length.png",
+        "PhysicalDisk_Total_Avg_Disk_Queue_Length.png",
+        "PhysicalDisk_0_C_Avg_Disk_Queue_Length.png",
+    ]
+
+
+def test_csv_input_reads_only_the_counters_a_blg_run_extracts(tmp_path) -> None:
+    """M4, 12-11-2026: a full relog CSV gives the same counter set as a BLG
+    run, so the two input paths give one result."""
+    values = [0.5, 0.6]
+    csv_path = tmp_path / "full.csv"
+    _write_relog_csv(
+        csv_path,
+        {
+            r"\\BFTEST\PhysicalDisk(0 C:)\Current Disk Queue Length": values,
+            r"\\BFTEST\PhysicalDisk(0 C:)\Avg. Disk Queue Length": values,
+            r"\\BFTEST\PhysicalDisk(0 C:)\Avg. Disk Read Queue Length": values,
+            r"\\BFTEST\LogicalDisk(C:)\Current Disk Queue Length": values,
+            r"\\BFTEST\Memory\Available MBytes": values,
+            r"\\BFTEST\System\Processor Queue Length": values,
+        },
+    )
+
+    df, counter_cols = get_perfmon_charts.load_and_normalize(str(csv_path))
+
+    assert counter_cols == [
+        "PhysicalDisk_0_C_Current_Disk_Queue_Length",
+        "PhysicalDisk_0_C_Avg_Disk_Queue_Length",
+        "System_Processor_Queue_Length",
+    ]
+    assert "LogicalDisk_C_Current_Disk_Queue_Length" not in df.columns
+    assert "Memory_Available_MBytes" not in df.columns
+
+
+def test_equal_counters_name_the_total_instance_whatever_the_input_order() -> None:
+    """A BLG run and a CSV list instances in different orders. On a 1-disk
+    host the _Total and per-disk queues are equal, so both inputs must name
+    the same worst counter."""
+
+    def finding(counter: str) -> dict:
+        return {
+            "Counter": counter,
+            "Status": "Critical",
+            "Average": 2.6,
+            "Maximum": 67.8,
+            "Violations": 8,
+            "ViolationPercent": 13.56,
+            "Warnings": 0,
+            "Samples": 59,
+            "Threshold": "<= 1 per disk x 1 disks = <= 1",
+        }
+
+    total = finding("PhysicalDisk_Total_Avg_Disk_Queue_Length")
+    disk = finding("PhysicalDisk_0_C_E_F_Avg_Disk_Queue_Length")
+    for order in ([total, disk], [disk, total]):
+        observations = get_perfmon_charts.build_perfmon_observations(order, [])
+        queue = observations["sections"]["Storage Queue Depth"]
+        assert queue["worst_counter"] == total["Counter"]
+        assert observations["summary"]["priority_items"][0].startswith(total["Counter"])
+
+
 def test_perfmon_section_alias_finds_storage_operations_heading() -> None:
     assert (
         inject_perfmon_charts.perfmon_section_key_for_text(
@@ -1149,6 +1242,24 @@ def test_perfmon_section_alias_finds_storage_operations_heading() -> None:
         )
         == "Storage Operations"
     )
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "Current Disk Queue Length (By Drive / Physical)",
+        "Disk Queue Length (By Drive / Physical)",
+    ],
+)
+def test_queue_chart_heading_maps_before_and_after_rename(heading: str) -> None:
+    """M4, 12-11-2026: the template heading can be renamed in either order."""
+    assert inject_perfmon_charts.perfmon_section_key_for_text(heading) == (
+        "Storage Queue Depth"
+    )
+    cpu_heading = inject_perfmon_charts.perfmon_section_key_for_text(
+        "Processor Queue Length"
+    )
+    assert cpu_heading == "CPU Latency"
 
 
 @pytest.mark.parametrize(

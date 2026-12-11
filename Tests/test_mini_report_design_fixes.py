@@ -158,18 +158,22 @@ def test_every_disk_plot_is_preserved_in_each_capture(tmp_path, scope):
     document.add_heading("PerfMon Capture 1", level=2)
     first = tmp_path / "total.png"
     second = tmp_path / "disk.png"
+    third = tmp_path / "avg.png"
     Image.new("RGB", (30, 10), "red").save(first)
     Image.new("RGB", (30, 10), "blue").save(second)
+    Image.new("RGB", (30, 10), "green").save(third)
     document.add_picture(str(first))
     document.add_heading("PerfMon Capture 2", level=2)
     document.add_picture(str(first))
     document.add_picture(str(second))
+    document.add_picture(str(third))
     output = tmp_path / "two_captures.docx"
     document.save(output)
     rows = []
     for path, counter in [
         (first, "PhysicalDisk_Total_Current_Disk_Queue_Length"),
         (second, "PhysicalDisk_0_C_Current_Disk_Queue_Length"),
+        (third, "PhysicalDisk_Total_Avg_Disk_Queue_Length"),
     ]:
         rows.append(
             {
@@ -188,7 +192,7 @@ def test_every_disk_plot_is_preserved_in_each_capture(tmp_path, scope):
     )
     finalize_perfmon_layout(output, tmp_path, section_title=scope)
     result = Document(output)
-    assert len(result.inline_shapes) == 3
+    assert len(result.inline_shapes) == 4
     validation = json.loads((tmp_path / "perfmon_layout_validation.json").read_text())
     assert validation["plots_omitted"] == []
-    assert validation["plots_preserved"] == 2
+    assert validation["plots_preserved"] == 3

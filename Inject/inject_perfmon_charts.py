@@ -557,9 +557,11 @@ def build_perfmon_hardware_context_xml(observations: dict) -> str:
 # keyword (e.g. all three storage keys map to "Storage") so that charts for
 # grouped metrics land under the same template heading.
 _SECTION_HEADING_KEYWORDS: dict[str, tuple[str, ...]] = {
+    # "Disk Queue Length" anchors the chart heading for both queue counters.
+    # It also matches the older "Current Disk Queue Length" heading.
     "Storage Queue Depth": (
         "Storage Queue Depth",
-        "Current Disk Queue Length",
+        "Disk Queue Length",
     ),
     "Storage Latency": (
         "Storage Latency",
@@ -592,10 +594,13 @@ _SECTION_HEADING_KEYWORDS: dict[str, tuple[str, ...]] = {
 # Multiple chart patterns can map to one section and are injected in order.
 SECTION_COUNTER_MAP: OrderedDict[str, list[str]] = OrderedDict(
     [
-        # PRF-INF-01: Storage Queue Depth.
+        # PRF-INF-01: Storage Queue Depth. Current first, then Avg.
         (
             "Storage Queue Depth",
-            ["*PhysicalDisk_*_Current_Disk_Queue*"],
+            [
+                "*PhysicalDisk_*_Current_Disk_Queue*",
+                "*PhysicalDisk_*_Avg_Disk_Queue*",
+            ],
         ),
         # PRF-INF-02: Storage Latency
         (

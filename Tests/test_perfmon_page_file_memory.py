@@ -135,6 +135,12 @@ def test_commit_limit_is_collected_but_never_charted(tmp_path) -> None:
     assert df[IN_CAPTURE].iloc[0] == pytest.approx(33.7)
 
 
+def test_both_disk_queue_counters_are_collected() -> None:
+    """M4, 12-11-2026: Storage Queue Depth reads Current and Avg."""
+    assert r"\PhysicalDisk(*)\Current Disk Queue Length" in perfmon.COUNTERS
+    assert r"\PhysicalDisk(*)\Avg. Disk Queue Length" in perfmon.COUNTERS
+
+
 def test_not_scored_strip_names_the_reason() -> None:
     message, label, _color = perfmon.zero_counter_strip_text(
         USAGE, False, perfmon.MEMORY_NOT_SUPPLIED

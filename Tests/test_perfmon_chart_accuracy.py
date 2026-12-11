@@ -159,3 +159,32 @@ def test_excel_vm_chart_includes_both_cpu_boundaries(tmp_path):
         assert "VM advisory floor: 50%" in cpu
         assert "Standard:" in cpu
         assert ">50<" in cpu and ">80<" in cpu
+
+
+def test_every_capped_reading_gets_a_marker(monkeypatch, tmp_path):
+    """P4, 12-11-2026: each reading the display cap alters is marked.
+
+    The 3 is capped but sits below the axis top. The 15 is above the axis.
+    Both get a marker. The above-scale label still names only the peak.
+    """
+    counter = "System_Processor_Queue_Length"
+    _, chart, findings = analyze(counter, [1, 1, 3, 1, 15, 1, 1])
+    assert len(findings[0]["CappedSampleTimes"]) == 2
+    figures = capture_figures(monkeypatch)
+    export(chart, counter, findings, tmp_path)
+    axis = figures[0].axes[0]
+    markers = [line for line in axis.lines if line.get_marker() == "^"]
+    assert sum(len(line.get_xdata()) for line in markers) == 2
+    assert all(line.get_linestyle() == "None" for line in markers)
+    labels = [t.get_text() for t in axis.texts]
+    assert labels.count("Actual peak 15.0, above scale") == 1
+
+
+def test_uncapped_chart_has_no_marker(monkeypatch, tmp_path):
+    counter = "System_Processor_Queue_Length"
+    _, chart, findings = analyze(counter, [1, 1.5, 1, 1.5, 1])
+    assert findings[0]["CappedSampleTimes"] == []
+    figures = capture_figures(monkeypatch)
+    export(chart, counter, findings, tmp_path)
+    axis = figures[0].axes[0]
+    assert not [line for line in axis.lines if line.get_marker() == "^"]

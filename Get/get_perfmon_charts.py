@@ -1440,9 +1440,13 @@ def analyze(
         avg_val = float(vals.mean())
         max_val = float(vals.max())
         amax = axis_max(vals, pct, pad)
-        # Clip extreme outliers for display (matching PS behavior)
+        # Clip extreme outliers for display (matching PS behavior). The chart
+        # marks every reading the cap alters, so keep their times.
+        capped_times: list[str] = []
         if amax is not None:
-            chart_df[col] = chart_df[col].clip(upper=amax * 0.98)
+            cap = amax * 0.98
+            chart_df[col] = chart_df[col].clip(upper=cap)
+            capped_times = [str(t) for t in df.loc[analysis_df[col] > cap, "Time"]]
 
         # Per-sample status drives the violation counts shown as detail. It uses
         # the real readings, not the values clipped for the chart, so a spike the
@@ -1498,7 +1502,7 @@ def analyze(
                 "Confidence": confidence_rating(col, mem_src, cpu_src, disk_src),
                 "Average": None if peak_basis else avg_val,
                 "Maximum": max_val,
-                "PeakSampleTime": str(df.loc[analysis_df[col].idxmax(), "Time"]),
+                "CappedSampleTimes": capped_times,
                 "RawSeriesDigest": hashlib.sha256(
                     pd.util.hash_pandas_object(
                         analysis_df[col], index=False
@@ -1628,7 +1632,7 @@ def export_excel(
     # ---- Findings ----------------------------------------------------------
     ws_find = wb.add_worksheet("Findings")
     hidden_keys = {
-        "PeakSampleTime",
+        "CappedSampleTimes",
         "RawSeriesDigest",
         "CaptureMinimum",
         "CaptureMaximum",
@@ -2078,17 +2082,23 @@ def export_png_charts(
         scale_note = f"Y-Axis: 0 to {fmt_number(amax)}  |  Actual peak: {true_max_str}  |  Readings: {finding.get('Samples', len(raw_vals))}"
         if max_raw > display_max + max(0.005, abs(max_raw) * 1e-6):
             scale_note += f"  |  Display capped at {fmt_number(display_max)}"
+        # Every reading the display cap altered gets a marker at the cap, not
+        # only the peak (P4, 12-11-2026).
+        capped_times = pd.to_datetime(
+            pd.Series(finding.get("CappedSampleTimes") or [], dtype="object"),
+            errors="coerce",
+        ).dropna()
+        if not capped_times.empty:
+            ax.plot(
+                capped_times,
+                [display_max] * len(capped_times),
+                linestyle="none",
+                marker="^",
+                color=_NEARBLACK,
+                markersize=8,
+                zorder=8,
+            )
         if max_raw > amax + max(0.005, abs(max_raw) * 1e-6):
-            peak_time = pd.to_datetime(finding.get("PeakSampleTime"), errors="coerce")
-            if not pd.isna(peak_time):
-                ax.plot(
-                    [peak_time],
-                    [display_max],
-                    marker="^",
-                    color=_NEARBLACK,
-                    markersize=8,
-                    zorder=8,
-                )
             ax.text(
                 0.99,
                 0.96,

@@ -190,8 +190,8 @@ def test_external_site_timestamp_keeps_a_nonblank_fourth_column(path: Path) -> N
 # Parentheses are excluded so wrappers cannot silently change headings or spacers.
 LITERAL_CAPTURE_CONTRACTS = {
     "Individual Tasks": (
-        117,
-        "91e6eec8c3371e6358aae338f560670f1391aff5231d14285929b8c15c69c13d",
+        118,
+        "fc302311b7e45db32e627f096a81ce65fa7daba5955dcd0e7c96c262c10232dc",
     ),
 }
 DEPLOYMENT_CAPTURE_TARGETS = {

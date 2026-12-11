@@ -39,11 +39,11 @@ def test_real_api_queries_are_unchanged_and_literals_do_not_reach_server():
         ).groups()
         for line in commands
     ]
-    assert len(entries) == 182
+    assert len(entries) == 183
     digest = hashlib.sha256(
         json.dumps(entries, separators=(",", ":")).encode()
     ).hexdigest()
-    assert digest == "e846d59b689525051a07321a21f93d986e7bb718cf643aa215754a42c8b3a8ad"
+    assert digest == "bd7aa719eb69ab13b25f1da1b6300d81c1b47915a03ae42fa882fdd0c59ce9e1"
     # The helper's diagnostics name the query contract the task ships with.
     helper = ROOT / "Tasks and Analyses/Support/DeploymentApiRequest.ps1"
     assert f"QueryContractSha256 = '{digest}'" in helper.read_text(encoding="utf-8")
@@ -64,7 +64,7 @@ def test_each_real_api_request_retains_its_pause_and_local_text_has_none():
         for i, line in enumerate(lines)
         if line.startswith("waithidden ") and "ping -n" in line
     ]
-    assert len(requests) == 184
+    assert len(requests) == 185
     assert pauses == [i + 4 for i in requests]
 
 
@@ -111,7 +111,7 @@ def test_all_local_fragments_are_complete_besapi_documents():
         script,
         re.M | re.S,
     )
-    assert len(fragments) == 130
+    assert len(fragments) == 131
     for block in fragments:
         xml = "\n".join(line.removeprefix("appendfile ") for line in block.splitlines())
         # Client relevance is evaluated by the lab client, not by this offline check.
@@ -138,7 +138,7 @@ def test_fatal_helper_codes_are_checked_before_pacing_can_overwrite_them():
         if line.startswith("waithidden powershell.exe ")
         and '-File "{parameter "diRequestHelper"}"' in line
     ]
-    assert len(helpers) == 187  # init, login, 184 requests, finish
+    assert len(helpers) == 188  # init, login, 185 requests, finish
     assert all(
         lines[i + 1 : i + 4]
         == ["if {exit code of action != 0}", "exit {exit code of action}", "endif"]

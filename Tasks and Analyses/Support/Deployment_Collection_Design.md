@@ -12,12 +12,12 @@ combined task.
   burst load across deployments with different capacities. It does not establish a
   guaranteed safe request rate. Administrators may select 1 second when the deployment
   is known to handle it. The existing 0-second override remains available.
-- Generate the 117 constant headings and blank lines locally as BESAPI XML fragments.
+- Generate the 118 constant headings and blank lines locally as BESAPI XML fragments.
   Keep their text, destinations, and ordering. Do not send them to `/api/query`.
   Include the schema-required Evaluation element, with Time explicitly marked
   `Not applicable: local capture` and Plurality `Singular`. Do not invent a server
   evaluation duration for locally generated data.
-- Preserve all 182 real Session Relevance expressions. With all sections selected,
+- Preserve all 183 real Session Relevance expressions. With all sections selected,
   pacing alone adds about 15 minutes at the default, plus request execution time.
   The two admin requests run whenever the General section is collected, even when readable logs are off.
 - Keep the 13 existing client relevance expressions: Actionsite Size and the 12 root
@@ -42,7 +42,7 @@ to 180. The five-second pacing and existing failure policy are unchanged.
 
 Query-contract SHA-256, recomputed from the ordered encoded queries and capture
 destinations in the standalone task and checked against the helper:
-`e846d59b689525051a07321a21f93d986e7bb718cf643aa215754a42c8b3a8ad`.
+`bd7aa719eb69ab13b25f1da1b6300d81c1b47915a03ae42fa882fdd0c59ce9e1`.
 
 ## Component version queries, 2026-11-11
 
@@ -55,6 +55,21 @@ exact `BES Support` analysis property, keeps only hosts that report a version
 because a deployment can run several Web Reports or WebUI hosts. The MCP Server
 has no version property in the BES Support site yet, so it is not collected.
 The query contract hash above is the value for the 182 queries.
+
+## Download cache query, 2026-12-11
+
+DI-185 adds `Value of _BESClient_Download_DownloadsCacheLimitMB, Number of Machines`
+to the ICMP CONTROLS part of the Client Settings capture, after DI-096. It follows the
+DI-095 pattern: the computers at the default, plus each value in use. It counts all
+computers, as the other settings tables do. DI-088 lists only values that are set, on
+non-relays, so the Client Download Cache table had no Default row. The report uses
+DI-185 when a capture has it and falls back to DI-088 for older captures.
+
+This brings the shipped contract to 183 real Session Relevance requests, 118 locally
+generated constant fragments, 131 local XML fragments in total and 185 requests with
+all options selected. The
+Client Settings section plans 18 requests. The query contract SHA-256 for the 183
+queries is `bd7aa719eb69ab13b25f1da1b6300d81c1b47915a03ae42fa882fdd0c59ce9e1`.
 
 The October 19 action IDs, counts, fingerprints and test results below describe
 the validated version at that date. They are preserved as historical evidence.

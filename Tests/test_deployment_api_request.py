@@ -516,7 +516,7 @@ def test_admin_plan_depends_on_general_selection_only(
     assert run["DataLogs"] == logs
 
 
-@pytest.mark.parametrize("logs,expected", [("0", 184), ("1", 184)])
+@pytest.mark.parametrize("logs,expected", [("0", 185), ("1", 185)])
 def test_complete_plan_includes_only_selected_admin_requests(
     context_collector, logs, expected
 ):

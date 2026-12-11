@@ -364,9 +364,24 @@ def page_file_percent(value) -> str:
 
 
 def report_standard(text: str) -> str:
-    text = text.replace("<= 1ms", "1 ms or less").replace("<= 1 ms", "1 ms or less")
-    text = text.replace("<= 1 per disk x 1 disks = <= 1", "1 per disk \u00d7 1 disk = 1")
-    return text
+    """State a limit in the report's one form, "X or less" (P3, 12-11-2026).
+
+    The threshold notes keep "<=" because limit_phrase and the scorecard parse
+    them. Only the Assessment by Area text is rewritten.
+    """
+
+    def per_disk(match: re.Match[str]) -> str:
+        disks = match.group(1)
+        noun = "disk" if disks == "1" else "disks"
+        return f"{disks} or less (1 per disk \u00d7 {disks} {noun})"
+
+    def or_less(match: re.Match[str]) -> str:
+        unit = match.group(2) or ""
+        return f"{match.group(1)}{' ms' if unit == 'ms' else unit} or less"
+
+    text = re.sub(r"<= 1 per disk x (\d+) disks = <= \1\b", per_disk, text)
+    text = text.replace("<= 1 (per physical device)", "1 or less per physical device")
+    return re.sub(r"<=\s*(\d+(?:\.\d+)?)(?:\s*(%|ms\b))?", or_less, text)
 
 
 def build_perfmon_summary_table_xml(observations: dict) -> str:

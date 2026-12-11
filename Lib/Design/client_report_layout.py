@@ -528,7 +528,7 @@ def apply_client_layout(
     if udp_heading is not None:
         note = add_callout(
             document,
-            "UDP coverage uses the records in the UDP capture. Relay rollups use each relay's reported-client population. Devices without a relay can be included in the UDP capture.",
+            "UDP coverage uses the records in the UDP capture. Relay rollups use each relay's reported-client population. Devices without a relay can be included in the UDP capture. Subnets use each device's first usable IPv4 address and an assumed /24.",
         )
         before, after = note._tbl.getprevious(), note._tbl.getnext()
         anchor = udp_heading._p.getnext()

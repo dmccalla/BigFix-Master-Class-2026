@@ -440,6 +440,19 @@ def test_loop_word_orders_diagnostic_sections_from_design_response(
         "Not a property",
     ]
 
+    callouts = [
+        table.cell(0, 0).text
+        for table in doc.tables
+        if "UDP coverage uses the records" in table.cell(0, 0).text
+    ]
+    assert len(callouts) == 1
+    assert callouts[0].endswith(
+        "UDP coverage uses the records in the UDP capture. Relay rollups use each "
+        "relay's reported-client population. Devices without a relay can be "
+        "included in the UDP capture. Subnets use each device's first usable "
+        "IPv4 address and an assumed /24."
+    )
+
 
 def test_context_strip_tiles_feed_chart_data_with_missing_udp_fallback() -> None:
     metrics = _sample_loop_metrics()

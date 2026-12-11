@@ -301,7 +301,7 @@ def test_analyze_reports_packet_increases_not_cumulative_values() -> None:
 
     finding = findings[0]
     assert finding["Status"] == "Critical"
-    assert finding["Average"] == 3.33
+    assert finding["Average"] == pytest.approx(10 / 3)
     assert finding["Maximum"] == 7.0
     assert finding["Samples"] == 3
     assert finding["Violations"] == 2
@@ -310,6 +310,76 @@ def test_analyze_reports_packet_increases_not_cumulative_values() -> None:
     assert values[1:3] == [0.0, 3.0]
     assert pd.isna(values[3])
     assert values[4] == 7.0
+
+
+def test_peak_is_rounded_once_at_display(monkeypatch, tmp_path: Path) -> None:
+    """A peak of 32.949 prints 32.9 everywhere, never 33.0 (P1, 12-11-2026)."""
+    import matplotlib.figure
+
+    counter = "Processor_Total_Privileged_Time"
+    df = pd.DataFrame(
+        {
+            "Time": pd.date_range("2026-06-14 20:17:40", periods=4, freq="min"),
+            counter: [20.0, 32.949027, 15.0, 19.0],
+        }
+    )
+    chart_df, findings = get_perfmon_charts.analyze(
+        df,
+        [counter],
+        memory_gb=12,
+        disk_count=1,
+        vm=False,
+        rolling_window=10,
+        pct=0.98,
+        pad=1.15,
+        sample_start_str="06-14-2026 20:17",
+        sample_end_str="06-14-2026 20:20",
+        mem_src="Parameter Supplied",
+        cpu_src="Parameter Supplied",
+        disk_src="Parameter Supplied",
+    )
+    assert findings[0]["Maximum"] == pytest.approx(32.949027)
+    observations = get_perfmon_charts.build_perfmon_observations(findings, [])
+    section = observations["sections"]["CPU Privileged Time"]
+    assert section["maximum"] == pytest.approx(32.949027)
+
+    assert "Peak: 32.9%." in section["observation"]
+    table = inject_perfmon_charts.build_perfmon_summary_table_xml(observations)
+    assert "peak 32.9," in table
+    mini_row = next(
+        row
+        for row in inject_perfmon_charts.perfmon_automated_finding_rows(observations)
+        if row[0] == "PRF-INF-06"
+    )
+    assert "Peak 32.9%." in mini_row[2]
+    priority = " ".join(observations["summary"]["priority_items"])
+    assert "Processor_Total_Privileged_Time - Critical; peak 32.9" in priority
+
+    footers: list[str] = []
+    original_savefig = matplotlib.figure.Figure.savefig
+
+    def save(figure, *args, **kwargs):
+        footers.extend(text.get_text() for text in figure.texts)
+        original_savefig(figure, *args, **kwargs)
+
+    monkeypatch.setattr(matplotlib.figure.Figure, "savefig", save)
+    get_perfmon_charts.export_png_charts(
+        chart_df,
+        [counter],
+        findings,
+        str(tmp_path),
+        10,
+        0.98,
+        1.15,
+        "06-14-2026 20:17",
+        "06-14-2026 20:20",
+        memory_gb=12,
+        disk_count=1,
+    )
+    footer = " ".join(footers)
+    assert "Actual peak: 32.9 " in footer
+    for text in [section["observation"], table, mini_row[2], priority, footer]:
+        assert "33.0" not in text
 
 
 def test_blank_counter_is_cannot_verify_instead_of_disappearing() -> None:

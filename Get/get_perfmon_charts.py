@@ -1465,8 +1465,8 @@ def analyze(
                 ).dropna()
                 if not in_capture.empty:
                     capture_range = {
-                        "CaptureMinimum": round(float(in_capture.min()), 2),
-                        "CaptureMaximum": round(float(in_capture.max()), 2),
+                        "CaptureMinimum": float(in_capture.min()),
+                        "CaptureMaximum": float(in_capture.max()),
                     }
 
         # Collect derived columns -- added via concat after the loop
@@ -1477,14 +1477,16 @@ def analyze(
         new_cols[f"{col}_Warning"] = chart_df[col].where(statuses == "Warning")
         new_cols[f"{col}_Critical"] = chart_df[col].where(statuses == "Critical")
 
+        # Average and Maximum keep full precision. Each display rounds once, so
+        # a value is never rounded twice (32.949 must print 32.9, not 33.0).
         findings.append(
             {
                 "Counter": col,
                 "Category": counter_category(col),
                 "Status": overall,
                 "Confidence": confidence_rating(col, mem_src, cpu_src, disk_src),
-                "Average": None if peak_basis else round(avg_val, 2),
-                "Maximum": round(max_val, 2),
+                "Average": None if peak_basis else avg_val,
+                "Maximum": max_val,
                 "PeakSampleTime": str(df.loc[analysis_df[col].idxmax(), "Time"]),
                 "RawSeriesDigest": hashlib.sha256(
                     pd.util.hash_pandas_object(
@@ -1622,10 +1624,18 @@ def export_excel(
     }
     f_keys = [k for k in findings[0] if k not in hidden_keys] if findings else []
     s_col = f_keys.index("Status") if "Status" in f_keys else -1
+
+    def sheet_row(finding: dict) -> list:
+        # Findings keep full precision. The sheets show 2 places, as before.
+        return [
+            round(finding[k], 2)
+            if k in {"Average", "Maximum"} and isinstance(finding[k], float)
+            else finding[k]
+            for k in f_keys
+        ]
+
     write_header_row(ws_find, f_keys)
-    write_data_rows(
-        ws_find, f_keys, [[f[k] for k in f_keys] for f in findings], status_col=s_col
-    )
+    write_data_rows(ws_find, f_keys, [sheet_row(f) for f in findings], status_col=s_col)
     ws_find.autofit()
 
     # ---- Worst Offenders ---------------------------------------------------
@@ -1648,9 +1658,7 @@ def export_excel(
         ),
     )
     write_header_row(ws_worst, f_keys)
-    write_data_rows(
-        ws_worst, f_keys, [[w[k] for k in f_keys] for w in worst], status_col=s_col
-    )
+    write_data_rows(ws_worst, f_keys, [sheet_row(w) for w in worst], status_col=s_col)
     ws_worst.autofit()
 
     # ---- Raw Data ----------------------------------------------------------
@@ -1924,7 +1932,10 @@ def export_png_charts(
                 "png": Path(png_path).name,
                 "raw_series_digest": finding.get("RawSeriesDigest"),
                 "plot_series_digest": plot_digest,
-                "maximum": finding.get("Maximum"),
+                # The image alt text prints this value as it stands.
+                "maximum": None
+                if finding.get("Maximum") is None
+                else round(float(finding["Maximum"]), 2),
                 "samples": finding.get("Samples"),
                 "status": finding.get("Status"),
                 "section": counter_section(col),

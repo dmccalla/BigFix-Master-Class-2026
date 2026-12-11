@@ -78,9 +78,15 @@ EXPECTED = {
         "contentInfoFileXML",
         '"Total Number of Master Operator Analyses: " & number of bes fixlets whose (analysis flag of it AND master flag of issuer of it) as string',
     ),
+    # D3: the count and the table read the same external sites. ActionSite
+    # is not external. A site with no Fixlets still gets a row.
+    "Number of External Sites": (
+        "contentInfoFileXML",
+        '"Number of External Sites: " & (number of bes sites whose (external site flag of it) as string)',
+    ),
     "external_sites": (
         "contentInfoFileXML",
-        '(display name of it,version of it as string,number of subscribed computers of it as string,(if exists modification times of fixlets whose (exist modification time of it) of it then (maximum of modification times of fixlets whose (exist modification time of it) of it) as string else "Not Reported"),url of it) of unique values of  sites of bes fixlets whose (NOT (Custom Flag of it) AND (NOT (custom site flag of it)) AND (NOT (operator site flag of it)))',
+        '(display name of it,version of it as string,number of subscribed computers of it as string,(if exists modification times of fixlets whose (exist modification time of it) of it then (maximum of modification times of fixlets whose (exist modification time of it) of it) as string else "Not Reported"),url of it) of bes sites whose (external site flag of it)',
     ),
     "property_heading": (
         "propertyInfoFileXML",

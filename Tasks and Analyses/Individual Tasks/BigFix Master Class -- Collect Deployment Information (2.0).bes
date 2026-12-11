@@ -490,7 +490,7 @@ function New-RunContext {{
         SelectedSections = $selected; SelectionProvided = ($SelectedSections -ne '')
         PlannedRequests = $planned; PauseSeconds = $PauseSeconds; DataLogs = $DataLogs
         HelperSha256 = $helperHash
-        QueryContractSha256 = '626361c3306905ae6745ef918381e99ff2dd815b97f09095125494b1ed428c3d'
+        QueryContractSha256 = 'e846d59b689525051a07321a21f93d986e7bb718cf643aa215754a42c8b3a8ad'
         QueryEngine = 'Root API automatic selection; engine identity/version not observed'
         RequestWallTimeMs = 0; PausesScheduled = 0; ServerEvaluationMs = 0
         ParsedEvaluationCount = 0; UnparsedEvaluationCount = 0
@@ -3591,7 +3591,7 @@ exit {exit code of action}
 endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
 // DI-142  Number of External Sites
-waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20External%20Sites%3A%20%22%20%26%20(number%20of%20bes%20sites%20as%20string)" -Capture "{parameter "contentInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 142 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
+waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20External%20Sites%3A%20%22%20%26%20%28number%20of%20bes%20sites%20whose%20%28external%20site%20flag%20of%20it%29%20as%20string%29" -Capture "{parameter "contentInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 142 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
 endif
@@ -3699,7 +3699,7 @@ DI_LOCAL_XML_EOF
 waithidden cmd.exe /C type __createfile >> "{parameter "contentInfoFileXML"}"
 delete __createfile
 // DI-148  External sites: display name, version, subscribed computers, latest content change, URL
-waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%28display%20name%20of%20it%2Cversion%20of%20it%20as%20string%2Cnumber%20of%20subscribed%20computers%20of%20it%20as%20string%2C%28if%20exists%20modification%20times%20of%20fixlets%20whose%20%28exist%20modification%20time%20of%20it%29%20of%20it%20then%20%28maximum%20of%20modification%20times%20of%20fixlets%20whose%20%28exist%20modification%20time%20of%20it%29%20of%20it%29%20as%20string%20else%20%22Not%20Reported%22%29%2Curl%20of%20it%29%20of%20unique%20values%20of%20%20sites%20of%20bes%20fixlets%20whose%20%28NOT%20%28Custom%20Flag%20of%20it%29%20AND%20%28NOT%20%28custom%20site%20flag%20of%20it%29%29%20AND%20%28NOT%20%28operator%20site%20flag%20of%20it%29%29%29" -Capture "{parameter "contentInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 148 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
+waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%28display%20name%20of%20it%2Cversion%20of%20it%20as%20string%2Cnumber%20of%20subscribed%20computers%20of%20it%20as%20string%2C%28if%20exists%20modification%20times%20of%20fixlets%20whose%20%28exist%20modification%20time%20of%20it%29%20of%20it%20then%20%28maximum%20of%20modification%20times%20of%20fixlets%20whose%20%28exist%20modification%20time%20of%20it%29%20of%20it%29%20as%20string%20else%20%22Not%20Reported%22%29%2Curl%20of%20it%29%20of%20bes%20sites%20whose%20%28external%20site%20flag%20of%20it%29" -Capture "{parameter "contentInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 148 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
 endif

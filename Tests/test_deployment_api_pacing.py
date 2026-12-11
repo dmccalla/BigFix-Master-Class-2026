@@ -43,7 +43,7 @@ def test_real_api_queries_are_unchanged_and_literals_do_not_reach_server():
     digest = hashlib.sha256(
         json.dumps(entries, separators=(",", ":")).encode()
     ).hexdigest()
-    assert digest == "626361c3306905ae6745ef918381e99ff2dd815b97f09095125494b1ed428c3d"
+    assert digest == "e846d59b689525051a07321a21f93d986e7bb718cf643aa215754a42c8b3a8ad"
     # The helper's diagnostics name the query contract the task ships with.
     helper = ROOT / "Tasks and Analyses/Support/DeploymentApiRequest.ps1"
     assert f"QueryContractSha256 = '{digest}'" in helper.read_text(encoding="utf-8")

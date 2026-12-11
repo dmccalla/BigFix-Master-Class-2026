@@ -66,6 +66,56 @@ def test_top10_kind_sentence_accounts_for_every_row(
     assert loop.top10_kind_sentence(_rows(results)) == expected
 
 
+@pytest.mark.parametrize(
+    ("seconds", "expected", "absent"),
+    [
+        (
+            9.2,
+            "These are the slowest evaluations each device reported. They are "
+            "ranked by average evaluation time. Each average covers only the "
+            "devices whose Top 10 included that evaluation.",
+            "ranked by occurrences",
+        ),
+        (
+            0.0,
+            "These are the slowest evaluations each device reported. They are "
+            "ranked by occurrences.",
+            "Each average covers",
+        ),
+    ],
+)
+def test_top10_lead_states_the_ranking_measure(
+    monkeypatch, tmp_path, seconds: float, expected: str, absent: str
+) -> None:
+    from docx import Document
+    from PIL import Image
+    from test_loop_evaluation_frequency import _healthy_metrics
+
+    from Lib.Design import html_charts
+
+    def render(batch):
+        for _kind, _data, path in batch:
+            Image.new("RGB", (30, 10), "white").save(path)
+
+    monkeypatch.setattr(html_charts, "render_charts", render)
+    png = tmp_path / "summary.png"
+    Image.new("RGB", (30, 10), "white").save(png)
+    offender = loop.LoopOffenderSummary(
+        rank=1,
+        occurrences=3,
+        total_client_processing_seconds=seconds * 3 or 3.0,
+        max_client_processing_seconds=seconds or None,
+        avg_client_processing_seconds=seconds,
+        result=SITE,
+    )
+    output = tmp_path / "report.docx"
+    loop.generate_word(_healthy_metrics(), png, output, loop_offenders=[offender])
+    text = "\n".join(p.text for p in Document(output).paragraphs)
+    assert expected in text
+    assert absent not in text
+    assert "averaged across the deployment" not in text
+
+
 def test_generated_date_is_mm_dd_yyyy() -> None:
     stamp = datetime(2026, 10, 2, 9, 5, 7)
     assert f"{stamp:%m-%d-%Y %H:%M:%S}" == "10-02-2026 09:05:07"

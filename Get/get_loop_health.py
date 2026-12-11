@@ -1838,6 +1838,19 @@ def offender_kind(result: str) -> int:
     return 3
 
 
+def top10_ranking_sentences(loop_offenders: list[LoopOffenderSummary]) -> str:
+    """Say how the Top 10 rows are ranked.
+
+    A Top 10 file without timings is ranked by occurrences alone.
+    """
+    if not any(item.avg_client_processing_seconds > 0 for item in loop_offenders):
+        return "They are ranked by occurrences."
+    return (
+        "They are ranked by average evaluation time. Each average covers only "
+        "the devices whose Top 10 included that evaluation."
+    )
+
+
 def top10_kind_sentence(loop_offenders: list[LoopOffenderSummary]) -> str:
     """Say what kind of content the Top 10 rows are, accounting for every row."""
     total = len(loop_offenders)
@@ -5235,8 +5248,9 @@ def generate_word(
         keep_with_next(
             document.add_paragraph(
                 top10_kind_sentence(loop_offenders)
-                + " These are the slowest evaluations each device reported, averaged across the "
-                "deployment. Occurrences is how many times an evaluation appeared in "
+                + " These are the slowest evaluations each device reported. "
+                + top10_ranking_sentences(loop_offenders)
+                + " Occurrences is how many times an evaluation appeared in "
                 "a device's Top 10. " + top10_interval_sentences(property_intervals)
             )
         )

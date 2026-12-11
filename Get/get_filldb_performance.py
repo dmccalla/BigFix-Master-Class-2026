@@ -765,9 +765,9 @@ def _join_names(names: list[str]) -> str:
 
 
 def object_health_paragraph(rows: list[dict[str, str]]) -> str:
-    """FD-08: the analyzer's ratings, the slowest object and how many of the
-    guide's checks the score covers. No object is named as unhealthy (Design,
-    10-21)."""
+    """FD-08: the analyzer's ratings and the slowest object. No object is named
+    as unhealthy (Design, 10-21). The score scope note states the guide check
+    coverage, so this paragraph does not repeat it (F1, 12-11-2026)."""
     objects = object_performance_rows(rows)
     if not objects:
         return ""
@@ -821,32 +821,6 @@ def object_health_paragraph(rows: list[dict[str, str]]) -> str:
             f"{titlecase_label(slowest.get('FillDB Object', ''))} takes the most time "
             f"at {slowest.get('Time (ms)', '')} ms."
         )
-
-    assessed = sum(
-        1
-        for row in objects
-        if is_guide_check(row)
-        and health_status(row.get("Health Check", "")) in {"great", "good", "poor"}
-    )
-    total_checks = len(GUIDE_CHECKS)
-    if assessed == total_checks:
-        sentences.append(f"The score covers the {total_checks} guide checks.")
-    elif assessed:
-        sentences.append(
-            f"The score covers {assessed} of the {total_checks} guide checks."
-        )
-        for row in objects:
-            if (
-                is_guide_check(row)
-                and health_status(row.get("Health Check", "")) == "unknown"
-            ):
-                name = titlecase_label(row.get("FillDB Object", ""))
-                reason = (
-                    "no data"
-                    if parse_number(row.get("Count", "")) == 0
-                    else "too little data"
-                )
-                sentences.append(f"{name} had {reason}.")
     sentences.append(
         "The Workload by Object chart above shows the time for every object."
     )

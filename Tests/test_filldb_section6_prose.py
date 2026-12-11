@@ -38,10 +38,26 @@ def test_object_health_sample() -> None:
     ]
     assert filldb.object_health_paragraph(rows) == (
         "The analyzer rates 3 objects Great, 1 Good and 1 Poor. 2 objects could not be rated. Parallel DB Update (10 rows) and Computer Relay Statuses (10 rows) had too little data. Parallel DB Update "
-        "(Short Batch) takes the most time at 3031912 ms. The score covers 3 of the "
-        "4 guide checks. Parallel DB Update had too little data. The "
+        "(Short Batch) takes the most time at 3031912 ms. The "
         "Workload by Object chart above shows the time for every object."
     )
+
+
+def test_filldb_names_a_guide_check_with_no_data_once_per_job(tmp_path) -> None:
+    """F1, 12-11-2026: the score scope note names it for the score. The object
+    paragraph names it once among the objects that could not be rated."""
+    from docx import Document
+
+    empty = {**_row("Parallel DB Update", "----: Not enough data."), "Count": "0"}
+    rows = [GUIDE[0], empty, GUIDE[2], GUIDE[3]]
+    output = tmp_path / "filldb.docx"
+    filldb.write_word_output(rows, output)
+    text = " ".join(p.text for p in Document(output).paragraphs)
+
+    assert text.count("Parallel DB Update had no data.") == 1
+    assert text.count("Parallel DB Update had none.") == 1
+    assert "The score covers 3 of the 4 guide checks." not in text
+    assert text.count("The score covers the 4 guide checks.") == 1
 
 
 def test_object_health_leaves_out_zero_parts() -> None:
@@ -50,7 +66,9 @@ def test_object_health_leaves_out_zero_parts() -> None:
     assert text.startswith("The analyzer rates 4 objects Great. ")
     assert "too little data" not in text
     assert "Poor" not in text
-    assert "The score covers the 4 guide checks." in text
+    # F1, 12-11-2026: the score scope note states the coverage. This
+    # paragraph does not repeat it.
+    assert "The score covers" not in text
 
 
 def test_object_health_names_no_poor_object() -> None:

@@ -2551,6 +2551,36 @@ def normalize_relay_name(value: Any) -> str:
     return text.casefold() or "Not reported"
 
 
+def relay_display_name(value: Any) -> str:
+    """Return the relay host as captured, with no scheme, path or port.
+
+    normalize_relay_name gives the lowercase grouping key for the same value.
+    """
+    key = normalize_relay_name(value)
+    if key == "Not reported":
+        return key
+    text = str(value or "").strip()
+    # The key is the host lowercased. Find it again in the captured text.
+    start = text.casefold().find(key)
+    if start < 0 or len(text.casefold()) != len(text):
+        return key
+    return text[start : start + len(key)]
+
+
+def _relay_display_names(values: list[Any]) -> dict[str, str]:
+    """Pick one display spelling per relay grouping key.
+
+    The most common spelling wins. On a tie the first one seen wins.
+    """
+    spellings: dict[str, Counter] = {}
+    for value in values:
+        spellings.setdefault(normalize_relay_name(value), Counter())[
+            relay_display_name(value)
+        ] += 1
+    # Counter.most_common keeps first-seen order among equal counts.
+    return {key: counts.most_common(1)[0][0] for key, counts in spellings.items()}
+
+
 def _group_sort_key(name: str) -> tuple:
     """Sort key for a relay or subnet group name.
 
@@ -2881,6 +2911,8 @@ def load_udp_notification_summary(path: Path | None) -> UdpNotificationSummary |
     if df.empty or not all([computer_col, ip_col, relay_col, udp_col]):
         return None
 
+    # Group relays by a lowercase key. Print each one as it was captured.
+    relay_names = _relay_display_names(list(df[relay_col]))
     rows: list[dict[str, Any]] = []
     for _, row in df.iterrows():
         status = parse_udp_receiving(row.get(udp_col))
@@ -2888,7 +2920,7 @@ def load_udp_notification_summary(path: Path | None) -> UdpNotificationSummary |
             {
                 "computer": str(row.get(computer_col, "")).strip(),
                 "ip": str(row.get(ip_col, "")).strip(),
-                "relay": normalize_relay_name(row.get(relay_col)),
+                "relay": relay_names[normalize_relay_name(row.get(relay_col))],
                 "status": status,
                 "subnet": ipv4_subnet_24(row.get(ip_col)),
             }

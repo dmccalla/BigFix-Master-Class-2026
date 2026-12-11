@@ -57,6 +57,44 @@ def test_udp_rollup_combines_case_variants_before_ranking(tmp_path):
     assert summary.relay_rows[0][1] == "2 / 4"
 
 
+def test_relay_is_printed_as_captured_most_common_spelling_first(tmp_path):
+    path = tmp_path / "udp-notification-results.csv"
+    with path.open("w", newline="", encoding="utf-8") as output:
+        writer = csv.writer(output)
+        writer.writerow(["Computer Name", "IP Address", "Relay", "Receiving UDP Pings"])
+        for index, relay in enumerate(
+            [
+                "bfi-root01.bigfixinc.lab:52311",
+                "BFI-ROOT01.bigfixinc.lab:52311",
+                "BFI-ROOT01.bigfixinc.lab:52311",
+                "RelayB.corp.local",
+                "relayb.corp.local",
+            ]
+        ):
+            writer.writerow([f"device{index}", f"10.0.0.{index + 1}", relay, False])
+    summary = loop.load_udp_notification_summary(path)
+
+    # Most common spelling wins, port removed. A tie keeps the first seen.
+    assert [row[0] for row in summary.relay_rows] == [
+        "BFI-ROOT01.bigfixinc.lab",
+        "RelayB.corp.local",
+    ]
+    assert {row["relay"] for row in summary.rows} == {
+        "BFI-ROOT01.bigfixinc.lab",
+        "RelayB.corp.local",
+    }
+    assert summary.subnet_rows[0][2] == "BFI-ROOT01.bigfixinc.lab; RelayB.corp.local"
+
+
+def test_relay_display_name_keeps_case_and_drops_scheme_and_port():
+    assert (
+        loop.relay_display_name("http://RELAYA.corp.local:52311/bfmirror")
+        == "RELAYA.corp.local"
+    )
+    assert loop.relay_display_name("BFROOT1.dmc.lab:52311") == "BFROOT1.dmc.lab"
+    assert loop.relay_display_name("") == "Not reported"
+
+
 @pytest.mark.parametrize(
     "minutes, expected",
     [

@@ -12,6 +12,31 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
     over the limit or a breach window for this counter.
   - Client UDP notes name devices that are missing from the UDP capture. The
     run log warns when the two UDP captures disagree.
+- Second round of report accuracy fixes shared with the main Workbench:
+  - PerfMon:
+    - Peaks are rounded once, so CPU Privileged Time reads 32.9.
+    - CPU Latency drops the confidence note, because its limit is fixed.
+    - Limits read "X or less" in Assessment by Area and the Memory Health
+      row.
+    - Counter charts mark every reading above the top of the chart.
+    - Network Health charts anchor under either chart heading.
+  - Storage Queue Depth is judged on Current and Avg. Disk Queue Length.
+  - FillDB states the guide check coverage once.
+  - Client:
+    - Subnets sort by network.
+    - Relay names print as captured.
+    - The Top 10 states how it is ranked, and the /24 subnet mask is stated.
+    - Retrieved properties count only the ones that are not reserved.
+    - The analyses count says "active".
+  - Collect Deployment Information:
+    - The external site count leaves out ActionSite, and the table lists
+      every external site.
+    - Two task labels read right: Activated and More Than Two Computers.
+    - The new DI-185 query collects the download cache limit with a Default
+      count.
+  - The shared demo matches main. The sample UDP capture now includes the
+    137 root-attached Clients, and the SQL folder holds no login or query
+    text columns.
 - Name document files `Product_Document_Version`. The User Guide is now
   `Master_Class_Workbench_User_Guide_2.2` and the Lab Guide is
   `Master_Class_Lab_Guide_2.2`. The release package and the guide check find

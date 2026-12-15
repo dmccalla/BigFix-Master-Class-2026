@@ -83,6 +83,7 @@ from Lib.Core.input_utils import (
     resolve_existing_folder,
 )
 from Lib.Core.loop_evaluation_input import evaluation_source_sort_key
+from Lib.Core.perfmon_memory import detect_memory_gb_from_blg
 from Lib.Core.performance_diagnostics import (
     PerformanceRecorder,
     process_resource_metrics,
@@ -1404,7 +1405,8 @@ def run_perfmon_pipeline(
         rolling_window=10,
         processors=inputs.get("logical_processors") or 0,
         disks=inputs.get("physical_disks") or 0,
-        memory_gb=inputs.get("physical_memory_gb") or 0,
+        memory_gb=inputs.get("physical_memory_gb")
+        or detect_memory_gb_from_blg(inputs["blg_path"]),
         is_vm=bool(inputs.get("is_vm")),
     )
     run_python(find_script("get_perfmon_charts.py"), args, log)
@@ -1423,7 +1425,8 @@ def run_perfmon_pipeline(
             rolling_window=10,
             processors=inputs.get("capture2_logical_processors") or 0,
             disks=inputs.get("capture2_physical_disks") or 0,
-            memory_gb=inputs.get("capture2_physical_memory_gb") or 0,
+            memory_gb=inputs.get("capture2_physical_memory_gb")
+            or detect_memory_gb_from_blg(capture2_blg_path),
             is_vm=bool(inputs.get("capture2_is_vm")),
         )
         run_python(find_script("get_perfmon_charts.py"), capture2_args, log)

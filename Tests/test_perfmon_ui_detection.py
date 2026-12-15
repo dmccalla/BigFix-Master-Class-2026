@@ -6,10 +6,20 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from types import MethodType
 
 import diagnostics_workbench_ui as ui
 import pytest
+
+from Lib.Core.perfmon_memory import detect_memory_gb_from_blg
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Requires Windows PDH")
+def test_bundled_blg_reports_physical_memory():
+    sample = Path("SampleData/BigFix Master Class 2026/Perfmon/server.blg")
+    assert detect_memory_gb_from_blg(sample) == 12
 
 
 class Var:
@@ -59,6 +69,7 @@ class HeadlessUI:
         self._scan_thread = None
         self._perfmon_detect_tokens = {"perfmon": 0, "perfmon2": 0}
         self._perfmon_detect_sources = {}
+        self._perfmon_detected_memory = {}
 
     def __getattr__(self, name):
         return MethodType(getattr(ui.DiagnosticsWorkbenchUI, name), self)
@@ -240,3 +251,26 @@ def test_return_to_capture_retries_discarded_detection(detection, monkeypatch):
     callbacks[1]()
     assert app.hardware() == ("4", "1")
     assert queries == [first, first]
+
+
+@pytest.mark.parametrize("capture", ["perfmon", "perfmon2"])
+def test_detected_ram_tracks_capture_and_manual_value_wins(detection, monkeypatch, capture):
+    app, (first, second), _ = detection
+    field = "blg_path" if capture == "perfmon" else "capture2_blg_path"
+    source = app.module_input_override_vars[("perfmon", field)]
+    memory = getattr(app, f"{capture}_memory_var")
+    monkeypatch.setattr(
+        ui, "detect_memory_gb_from_blg", lambda path: 12 if path == first else 24
+    )
+
+    memory.set("")
+    source.set(str(first))
+    app._start_perfmon_detection(capture=capture, auto=True)
+    assert memory.get() == "12"
+    source.set(str(second))
+    app._start_perfmon_detection(capture=capture, auto=True)
+    assert memory.get() == "24"
+
+    memory.set("32")
+    app._start_perfmon_detection(capture=capture)
+    assert memory.get() == "32"

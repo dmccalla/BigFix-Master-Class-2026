@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Populate Physical Memory for each PerfMon BLG when its raw counters give a
+  consistent RAM estimate.
+
 - Lab Guide: the PerfMon table names both disk queue counters for
   PRF-INF-01. The CPU and memory standards no longer say aggregate.
 - Report accuracy fixes shared with the main Workbench:

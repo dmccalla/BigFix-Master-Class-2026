@@ -80,6 +80,7 @@ from Lib.Core.input_utils import (  # noqa: E402
     open_path,
     positive_ascii_int_or_blank,
 )
+from Lib.Core.perfmon_memory import detect_memory_gb_from_blg  # noqa: E402
 from Lib.Core.performance_diagnostics import (  # noqa: E402
     PerformanceRecorder,
     process_resource_metrics,
@@ -837,6 +838,7 @@ class DiagnosticsWorkbenchUI(ctk.CTk):
         self._group_count_label: ctk.CTkLabel | None = None
         self._perfmon_detect_tokens = {"perfmon": 0, "perfmon2": 0}
         self._perfmon_detect_sources: dict[str, Path] = {}
+        self._perfmon_detected_memory: dict[str, str] = {}
         self._field_widgets: dict[str, ctk.CTkEntry] = {}
         self._field_rest_borders: dict[str, str] = {}
         self._ui_queue: queue.Queue = queue.Queue()
@@ -4471,6 +4473,7 @@ class DiagnosticsWorkbenchUI(ctk.CTk):
         ):
             var.set("")
         self.perfmon2_vm_var.set(False)
+        self._perfmon_detected_memory.pop("perfmon2", None)
         self._rebuild_expansion("perfmon")
 
     def _on_date_value_changed(self, key: str, field_id: str) -> None:
@@ -4515,14 +4518,16 @@ class DiagnosticsWorkbenchUI(ctk.CTk):
         if blg is None or not blg.is_file():
             return
         if capture == "perfmon":
-            processors_var, disks_var = (
+            processors_var, disks_var, memory_var = (
                 self.perfmon_processors_var,
                 self.perfmon_disks_var,
+                self.perfmon_memory_var,
             )
         else:
-            processors_var, disks_var = (
+            processors_var, disks_var, memory_var = (
                 self.perfmon2_processors_var,
                 self.perfmon2_disks_var,
+                self.perfmon2_memory_var,
             )
         source = blg.resolve()
         if (
@@ -4536,6 +4541,9 @@ class DiagnosticsWorkbenchUI(ctk.CTk):
         token = self._perfmon_detect_tokens[capture]
         processors_var.set(DETECTING)
         disks_var.set(DETECTING)
+        memory = self._positive_int_or_blank(memory_var.get())
+        if not memory or memory == self._perfmon_detected_memory.get(capture):
+            memory_var.set(DETECTING)
 
         def worker() -> None:
             try:
@@ -4544,16 +4552,24 @@ class DiagnosticsWorkbenchUI(ctk.CTk):
                 begin, end = detect_perfmon_window(lines)
             except Exception:
                 procs, disks, begin, end = 0, 0, "", ""
+            memory_gb = detect_memory_gb_from_blg(blg)
             self._post(
                 lambda: self._apply_perfmon_detection(
-                    capture, token, procs, disks, begin, end
+                    capture, token, procs, disks, begin, end, memory_gb
                 )
             )
 
         threading.Thread(target=worker, daemon=True).start()
 
     def _apply_perfmon_detection(
-        self, capture: str, token: int, procs: int, disks: int, begin: str, end: str
+        self,
+        capture: str,
+        token: int,
+        procs: int,
+        disks: int,
+        begin: str,
+        end: str,
+        memory_gb: int,
     ) -> None:
         if token != self._perfmon_detect_tokens[capture]:
             return
@@ -4568,17 +4584,24 @@ class DiagnosticsWorkbenchUI(ctk.CTk):
             self._perfmon_detect_sources.pop(capture, None)
             return
         if capture == "perfmon":
-            processors_var, disks_var = (
+            processors_var, disks_var, memory_var = (
                 self.perfmon_processors_var,
                 self.perfmon_disks_var,
+                self.perfmon_memory_var,
             )
         else:
-            processors_var, disks_var = (
+            processors_var, disks_var, memory_var = (
                 self.perfmon2_processors_var,
                 self.perfmon2_disks_var,
+                self.perfmon2_memory_var,
             )
         processors_var.set(str(procs) if procs > 0 else "")
         disks_var.set(str(disks) if disks > 0 else "")
+        self._perfmon_detected_memory.pop(capture, None)
+        if memory_var.get().strip() in ("", "0", DETECTING):
+            value = str(memory_gb) if memory_gb else ""
+            self._perfmon_detected_memory[capture] = value
+            memory_var.set(value)
         if capture == "perfmon":
             for field_key, value in (
                 ("collection_start", begin),

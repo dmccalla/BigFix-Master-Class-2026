@@ -7,6 +7,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 - Populate Physical Memory for each PerfMon BLG when its raw counters give a
   consistent RAM estimate.
+- Show the source server name in each PerfMon capture heading.
+- Add counter-specific recommended actions to each PerfMon Mini Report capture.
 
 - Lab Guide: the PerfMon table names both disk queue counters for
   PRF-INF-01. The CPU and memory standards no longer say aggregate.

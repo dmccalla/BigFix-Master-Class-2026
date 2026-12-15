@@ -1618,14 +1618,14 @@ def test_append_perfmon_capture_section_adds_supplemental_content(
                 "environment": {"Analyzed System": "BFSQL01"},
                 "summary": {
                     "lines": ["Additional capture reviewed SQL server counters."],
-                    "status_counts": {"OK": 1},
+                    "status_counts": {"Critical": 1},
                 },
                 "sections": {
                     "CPU Utilization": {
                         "section": "CPU Utilization",
                         "status": "Critical",
-                        "observation": "CPU utilization remained within standard.",
-                        "evidence": "Peak processor time was 22%.",
+                        "observation": "CPU utilization exceeded the guide threshold.",
+                        "evidence": "Peak processor time was 92%.",
                     }
                 },
             }
@@ -1658,16 +1658,16 @@ def test_append_perfmon_capture_section_adds_supplemental_content(
         doc_xml = zf.read("word/document.xml").decode("utf-8")
         media_files = [name for name in zf.namelist() if name.startswith("word/media/")]
 
-    assert doc_xml.index("Additional PerfMon Capture") < doc_xml.index("Next Section")
-    # The server name follows the capture heading directly, in regular body type.
-    assert (
-        doc_xml.index("Additional PerfMon Capture")
-        < doc_xml.index("<w:r><w:t>BFSQL01</w:t>")
-        < doc_xml.rindex("CPU Utilization")
-    )
+    heading = "Additional PerfMon Capture (BFSQL01)"
+    assert doc_xml.index(heading) < doc_xml.index("Next Section")
+    assert doc_xml.index(heading) < doc_xml.rindex("CPU Utilization")
     assert "CPU Utilization" in doc_xml
     assert doc_xml.index("Findings") < doc_xml.index("PRF-INF-04")
     assert doc_xml.index("PRF-INF-04") < doc_xml.rindex("CPU Utilization")
+    evidence = doc_xml.index("CPU utilization exceeded the guide threshold.")
+    action = doc_xml.index("Ask the server team to identify which process used the most CPU")
+    assert evidence < action < doc_xml.index("Next Section")
+    assert "Repeat the PerfMon capture under a comparable workload" in doc_xml
     assert any("perfmon_supplemental_" in name for name in media_files)
 
 

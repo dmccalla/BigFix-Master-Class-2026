@@ -69,6 +69,11 @@ for folder in (PROJECT_ROOT, GET_DIR):
 from defusedxml import ElementTree as ET
 
 import Lib.Core.report_log as log
+from Lib.Analysis.perfmon_recommendations import (
+    ACTIONABLE_STATUSES,
+    RETEST_ACTION,
+    perfmon_recommended_actions,
+)
 from Lib.Core.input_utils import (
     clean_user_path as shared_clean_user_path,
 )
@@ -1285,6 +1290,7 @@ def build_perfmon_automated_findings_table_xml(observations: dict) -> str:
     if not rows:
         return ""
 
+    actions = perfmon_recommended_actions(observations)
     widths = [1600, 2300, 6100]
     xml = heading_paragraph_xml("Findings", level=3)
     xml += (
@@ -1304,6 +1310,7 @@ def build_perfmon_automated_findings_table_xml(observations: dict) -> str:
         + "</w:tr>"
     )
     for source_id, area, context in rows:
+        context = " ".join((context, *actions.get(area, ())))
         xml += (
             "<w:tr>"
             + table_cell_xml(source_id, widths[0])
@@ -1311,7 +1318,13 @@ def build_perfmon_automated_findings_table_xml(observations: dict) -> str:
             + table_cell_xml(context, widths[2])
             + "</w:tr>"
         )
-    return xml + "</w:tbl><w:p/>"
+    xml += "</w:tbl><w:p/>"
+    if any(
+        item.get("section") in actions and item.get("status") in ACTIONABLE_STATUSES
+        for item in observations.get("sections", {}).values()
+    ):
+        xml += text_paragraph_xml(RETEST_ACTION)
+    return xml
 
 
 def render_perfmon_scorecard(observations: dict, output_path: Path) -> Path | None:
@@ -2295,6 +2308,14 @@ def section_pngs_for_append(
     return by_section
 
 
+def perfmon_capture_heading(section_title: str, observations: dict) -> str:
+    environment = observations.get("environment") or {}
+    host = str(environment.get("Analyzed System") or "").strip()
+    if host and host.casefold() != "not detected":
+        return f"{section_title} ({host})"
+    return section_title
+
+
 def append_perfmon_capture_section(
     chart_folder: Path,
     template_path: Path,
@@ -2321,19 +2342,13 @@ def append_perfmon_capture_section(
     next_rid = next_relationship_id(rels_xml)
     picture_id = next_picture_id(doc_xml)
     max_chart_width_in = usable_page_width_in(doc_xml)
-    section_chunks: list[str] = [heading_paragraph_xml(section_title, level=2)]
-
-    # The server name sits right under the capture heading, above the scorecard,
-    # so the reader can tell which server a capture covers at a glance.
-    environment = observations.get("environment", {}) if observations else {}
-    analyzed_system = str(environment.get("Analyzed System") or "").strip()
-    if not analyzed_system or analyzed_system == "Not detected":
-        analyzed_system = "Server name missing"
-    section_chunks.append(
-        "<w:p><w:pPr><w:keepNext/></w:pPr>"
-        "<w:r>"
-        f"<w:t>{xml_text_escape(analyzed_system)}</w:t></w:r></w:p>"
-    )
+    display_title = perfmon_capture_heading(section_title, observations)
+    section_chunks: list[str] = [heading_paragraph_xml(display_title, level=2)]
+    if display_title == section_title:
+        section_chunks.append(
+            "<w:p><w:pPr><w:keepNext/></w:pPr>"
+            "<w:r><w:t>Server name missing</w:t></w:r></w:p>"
+        )
 
     def _append_png(zf: zipfile.ZipFile, png_path: Path) -> str:
         nonlocal rels_xml, content_types_xml, next_rid, picture_id
@@ -2407,7 +2422,7 @@ def append_perfmon_capture_section(
 
     from Lib.Design.perfmon_report_layout import finalize_perfmon_layout
 
-    finalize_perfmon_layout(output_path, chart_folder, section_title=section_title)
+    finalize_perfmon_layout(output_path, chart_folder, section_title=display_title)
     validate_docx_package(output_path)
     log.ok("Supplemental PerfMon capture appended")
     log.result("Word document", output_path)

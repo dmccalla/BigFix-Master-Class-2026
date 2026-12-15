@@ -5,6 +5,14 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Update the development lock from filelock 4.2.9 to 4.3.3. This resolves
+  the 30 filelock CVEs reported by Dependabot.
+  CVE-2026-144333, CVE-2026-144334, CVE-2026-144335, CVE-2026-144336, CVE-2026-144338,
+  CVE-2026-144339, CVE-2026-144340, CVE-2026-144342, CVE-2026-144349, CVE-2026-144350,
+  CVE-2026-144351, CVE-2026-144352, CVE-2026-144353, CVE-2026-144381, CVE-2026-144382,
+  CVE-2026-144383, CVE-2026-144384, CVE-2026-144385, CVE-2026-144386, CVE-2026-144387,
+  CVE-2026-144388, CVE-2026-144389, CVE-2026-144391, CVE-2026-144392, CVE-2026-144393,
+  CVE-2026-144394, CVE-2026-144395, CVE-2026-144403, CVE-2026-144404, CVE-2026-144405.
 - Populate Physical Memory for each PerfMon BLG when its raw counters give a
   consistent RAM estimate.
 - Show the source server name in each PerfMon capture heading.

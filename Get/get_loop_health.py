@@ -100,9 +100,10 @@ from Lib.Themes.workbook_theme import (
 try:
     from docx import Document
     from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
-    from docx.oxml import OxmlElement
+    from docx.oxml import OxmlElement, parse_xml
     from docx.oxml.ns import qn
     from docx.shared import Inches, Pt, RGBColor
+    from docx.table import Table
 except ImportError:  # handled later only if docx output is needed
     Document = None
 
@@ -4697,10 +4698,10 @@ def build_word_table(
     headers: list[str],
     rows: list[list[str]],
     status_col: int | None = None,
-) -> None:
+) -> Table:
     """
-    Build a Word table using the same conservative table styling the module
-    documents share:
+    Build a Word table using the same conservative injected-table styling used
+    by the health check report:
       - BigFixContent table style
       - light blue header with black text
       - grid borders
@@ -4744,6 +4745,7 @@ def build_word_table(
     # Spacer after every table so the injected client-loop tables don't cram
     # together -- gives separation between consecutive tables and after the last.
     document.add_paragraph()
+    return table
 
 
 def context_strip_tiles(
@@ -5182,23 +5184,23 @@ def generate_word(
 
     if include_automated_findings:
         reasons = loop_finding_reasons(metrics, property_intervals)
-        finding_rows = (
-            [
-                [
-                    LOOP_FINDING_ID,
-                    f"{loop_finding_impact(reasons)}.\n"
-                    + "\n".join(f"{r.text}. See {r.section}." for r in reasons),
-                ]
-            ]
-            if reasons
-            else []
-        )
-        if finding_rows:
+        if reasons:
             client_heading("Findings", "Findings", 3)
-            build_word_table(
-                document,
-                ["Finding ID", "Finding"],
-                finding_rows,
+            table = build_word_table(
+                document, ["Finding ID", "Finding"], [[LOOP_FINDING_ID, ""]]
+            )
+            context_xml = report_tables.finding_context_xml(
+                f"{loop_finding_impact(reasons)}.",
+                [f"{r.text}. See {r.section}." for r in reasons],
+                [],
+            )
+            cell = table.cell(1, 1)._tc
+            cell.clear_content()
+            cell.extend(
+                parse_xml(
+                    f'<w:tc xmlns:w="{report_tables.W_NS}" xml:space="preserve">'
+                    f"{context_xml}</w:tc>"
+                )
             )
 
     client_heading("Loop Health", "Loop Health", 3)

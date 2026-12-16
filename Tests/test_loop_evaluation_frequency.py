@@ -290,11 +290,14 @@ def test_word_report_places_evaluation_frequency_inside_loop_cost(
     assert [h for h in headings if h in order] == order
 
     findings = next(t for t in doc.tables if t.cell(0, 0).text == "Finding ID")
-    assert [c.text for c in findings.rows[1].cells] == [
-        "CLT-01",
-        "Medium.\n4 properties are set to every report or to under 15 minutes. "
+    assert findings.cell(1, 0).text == "CLT-01"
+    context = findings.cell(1, 1).paragraphs
+    assert [paragraph.text for paragraph in context] == [
+        "Medium.",
+        "4 properties are set to every report or to under 15 minutes. "
         "See Evaluation Frequency.",
     ]
+    assert context[0].runs[0].bold
     assert not any(t.cell(0, 0).text == "Property" for t in doc.tables)
     paragraphs = [p.text for p in doc.paragraphs]
     assert not any("could not be read" in p for p in paragraphs)

@@ -1670,6 +1670,18 @@ def test_append_perfmon_capture_section_adds_supplemental_content(
     assert "Repeat the PerfMon capture under a comparable workload" in doc_xml
     assert any("perfmon_supplemental_" in name for name in media_files)
 
+    report = Document(output)
+    findings = next(table for table in report.tables if table.cell(0, 0).text == "Finding ID")
+    status, context, label, recommendation = findings.cell(1, 2).paragraphs
+    assert status.text == "Fail."
+    assert status.runs[0].bold
+    assert context.text == "CPU utilization exceeded the guide threshold. See CPU Utilization."
+    assert label.text == "Recommended action"
+    assert label.runs[0].bold
+    assert label.paragraph_format.keep_with_next
+    assert recommendation.text.startswith("Ask the server team to identify which process used the most CPU")
+
+
 
 def test_append_perfmon_capture_section_marks_a_missing_server_name(
     monkeypatch, tmp_path: Path

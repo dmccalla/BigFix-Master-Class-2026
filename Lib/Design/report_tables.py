@@ -34,7 +34,9 @@ from __future__ import annotations
 import math
 import re
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from lxml import etree
 
@@ -87,6 +89,28 @@ def is_number_cell(text: str) -> bool:
     """True when a cell holds only a number, a number with a unit or a time."""
     value = " ".join(text.replace(" ", " ").split())
     return bool(_NUMBER_CELL.fullmatch(value))
+
+
+def finding_context_xml(
+    status: str, evidence: Sequence[str], actions: Sequence[str]
+) -> str:
+    """Render compact status, evidence, and action paragraphs for a finding cell."""
+
+    def paragraph(text: str, *, before: int = 0, heading: bool = False) -> str:
+        keep_next = "<w:keepNext/>" if heading else ""
+        bold = "<w:rPr><w:b/></w:rPr>" if heading else ""
+        return (
+            f'<w:p><w:pPr>{keep_next}<w:spacing w:before="{before}" w:after="0"/>'
+            f'</w:pPr><w:r>{bold}<w:t xml:space="preserve">{escape(text)}</w:t>'
+            "</w:r></w:p>"
+        )
+
+    parts = [paragraph(status, heading=True)]
+    parts.extend(paragraph(text, before=20) for text in evidence if text)
+    if actions:
+        parts.append(paragraph("Recommended action", before=60, heading=True))
+        parts.extend(paragraph(text) for text in actions)
+    return "\n".join(parts)
 
 
 def _child(parent, tag: str, order: list[str]):

@@ -1310,12 +1310,17 @@ def build_perfmon_automated_findings_table_xml(observations: dict) -> str:
         + "</w:tr>"
     )
     for source_id, area, context in rows:
-        context = " ".join((context, *actions.get(area, ())))
+        status, separator, evidence = context.partition(". ")
+        context_xml = report_tables.finding_context_xml(
+            status + separator.rstrip(), [evidence], actions.get(area, ())
+        )
         xml += (
             "<w:tr>"
             + table_cell_xml(source_id, widths[0])
             + table_cell_xml(area, widths[1])
-            + table_cell_xml(context, widths[2])
+            + f'<w:tc><w:tcPr><w:tcW w:w="{widths[2]}" w:type="dxa"/></w:tcPr>'
+            + context_xml
+            + "</w:tc>"
             + "</w:tr>"
         )
     xml += "</w:tbl><w:p/>"

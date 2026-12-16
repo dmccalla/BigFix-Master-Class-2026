@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Format PerfMon and Client Loop Mini Report findings with distinct status,
+  evidence, and recommended action paragraphs.
 - Update the development lock from filelock 4.2.9 to 4.3.3. This resolves
   the 30 filelock CVEs reported by Dependabot.
   CVE-2026-144333, CVE-2026-144334, CVE-2026-144335, CVE-2026-144336, CVE-2026-144338,

@@ -1009,18 +1009,18 @@ function srcPerfmonFindingLine(d){
   if(total <= 0 && critical + warning + cannotVerify <= 0){
     const outside = (d.counters || []).filter(row => {
       const result = String((row || [])[3] || '').toLowerCase();
-      return result && !['ok','pass','passed','healthy'].includes(result);
+      return result && !['ok','pass','passed','healthy','context'].includes(result);
     }).length;
     if(outside <= 0){
       return srcFindingSummaryLine('None raised.');
     }
-    const outsideLine = `<strong style="color:${SRC_CRITICAL};">${fmtCount(outside)}</strong> total ${SRC_DOT} <strong style="color:${SRC_CRITICAL};">${fmtCount(outside)}</strong> outside thresholds`;
+    const outsideLine = `<strong style="color:${SRC_CRITICAL};">${fmtCount(outside)}</strong> total ${SRC_DOT} <strong style="color:${SRC_CRITICAL};">${fmtCount(outside)}</strong> failed`;
     return ids ? srcFindingSummaryLine(outsideLine) + srcFindingSummaryLine(ids) : srcFindingSummaryLine(outsideLine);
   }
   total = total || critical + warning + cannotVerify;
   const parts = [];
   if(critical){
-    parts.push(`<span><strong style="color:${SRC_CRITICAL};">${fmtCount(critical)}</strong> critical</span>`);
+    parts.push(`<span><strong style="color:${SRC_CRITICAL};">${fmtCount(critical)}</strong> failed</span>`);
   }
   if(warning){
     parts.push(`<span><strong style="color:${SRC_ATTENTION};">${fmtCount(warning)}</strong> advisory</span>`);
@@ -1125,7 +1125,7 @@ function buildBalance(d){
 
 function srcPerfmonCaption(name, threshold){
   const lower = String(threshold || '').toLowerCase();
-  if(/context counter|~?5,?000\/s/.test(lower)) return 'Context counter. The 5,000 transfers/sec guide value is shown for reference. No pass/fail limit is applied.';
+  if(/context counter|context only|~?5,?000\/s/.test(lower)) return 'Context only. Not scored.';
   if(/approach zero/.test(lower)) return 'Errors should approach zero.';
   if(/page file/.test(lower)) return 'Limit 5% page file use.';
   // Memory Health is judged on the page file peak since the server last started.
@@ -1137,20 +1137,27 @@ function buildPerfmon(d){
   const score = d.score;
   const color = standardStatusColor(d.scoreColor || srcColor(score));
   const right = miniScoreLockup(score, color, scoreStatusWord(d));
-  const counterColors = {pass:SRC_HEALTHY, warn:SRC_ATTENTION, fail:SRC_CRITICAL, cannot:SRC_INK};
-  const cards = (d.counters || []).map(([name,peak,thr,res])=>`
+  // A context tile (Storage Operations) is neutral. It is not scored.
+  const counterColors = {pass:SRC_HEALTHY, warn:SRC_ATTENTION, fail:SRC_CRITICAL, cannot:SRC_INK, context:SRC_INK};
+  const count = (d.counters || []).length;
+  const scored = Number.isFinite(Number(d.scoredCount)) && Number(d.scoredCount) > 0 ? Number(d.scoredCount) : count;
+  // The sixth value is the capture average, printed beside a busiest-hour value.
+  const cards = (d.counters || []).map(([name,peak,thr,res,_fill,captureNote])=>`
     <div style="border:1px solid ${SRC_LINE};border-radius:12px;padding:22px 24px;">
       <div style="font-size:38px;font-weight:700;letter-spacing:0.04em;">${srcText(name).toUpperCase()}</div>
       <div style="font-size:64px;font-weight:700;color:${counterColors[res] || SRC_INK};margin-top:10px;">${srcText(peak)}</div>
-      <div style="font-size:38px;margin-top:8px;">${srcText(res==='cannot'?(/memory/i.test(name)?'Physical memory not supplied. Earns 25 points.':'Cannot verify.'):srcPerfmonCaption(name, thr))}</div>
+      <div style="font-size:38px;margin-top:8px;">${srcText(res==='cannot'?(/memory/i.test(name)?'Physical memory not supplied. Earns 25 points.':'Cannot verify.'):[srcPerfmonCaption(name, thr), captureNote].filter(Boolean).join(' '))}</div>
     </div>`).join('');
-  // A tile that shows a peak instead of a capture average is named here.
+  // A tile that shows a peak instead of an average is named here.
   const peakAreas = (d.peakAreas || []).map(name => String(name || '').trim()).filter(Boolean);
   const peakNote = peakAreas.length ? ` except ${peakAreas.join(' and ')}` : '';
-  return srcHeader('PerfMon Counters', `${(d.counters || []).length} checks against thresholds &middot; values are capture averages${peakNote}`, right)
+  // A capture of one hour or less has no busiest hour, so its tiles show the
+  // capture average.
+  const basis = d.valueBasis === 'busiest' ? 'busiest-hour averages' : 'capture averages';
+  return srcHeader('PerfMon Counters', `${scored} scored areas &middot; values are ${basis}${peakNote}`, right)
     + miniScoreScale(score, color, 'Needs Attention')
     + srcRule(28)
-    + srcEyebrow(`Checks against thresholds &middot; ${(d.counters || []).length} checks`, 30)
+    + srcEyebrow(`Areas against their limits &middot; ${scored} scored`, 30)
     + `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:16px;">${cards}</div>`
     + srcFooter('Findings raised', srcPerfmonFindingLine(d))
     ;

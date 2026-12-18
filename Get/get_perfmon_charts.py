@@ -161,6 +161,145 @@ def counter_analysis_series(series: pd.Series, name: str) -> pd.Series:
     return delta.where(delta >= 0)
 
 
+# ---------------------------------------------------------------------------
+# Status rule, approved 12-17-2026. It replaces the capture average rule of
+# 2026-07-02, under which the length of the capture decided the result.
+#
+# Each counter is read two ways: its average across the whole capture and its
+# average across its busiest hour.
+#   Pass      the busiest hour is within the limit.
+#   Advisory  only the busiest hour is over the limit.
+#   Fail      the capture average is over the limit too.
+# A one-hour job such as a nightly backup is Advisory, not Fail. Anything that
+# failed under the capture average still fails.
+#
+# The NFR guide says "under load" and gives no window. The 60 minutes is our
+# own value.
+# ---------------------------------------------------------------------------
+BUSIEST_WINDOW = pd.Timedelta(hours=1)
+
+# Network Health, approved 12-17-2026. Any packet error or discard is Advisory.
+# The area fails when more than this percent of readings show an increase. The
+# NFR guide says the counters "should approach zero" and gives no number, so
+# this percent is our own value.
+PACKET_FAIL_PERCENT = 5.0
+
+# Why a counter is Advisory. The report and the recommended actions read this,
+# because one status now covers three different situations.
+ADVISORY_BUSIEST_HOUR = "busiest_hour_over"
+ADVISORY_UNDER_FLOOR = "under_floor"
+ADVISORY_PACKET_ISOLATED = "packet_isolated"
+
+# Storage Operations has no pass or fail limit, so it is shown for context and
+# left out of the score (approved 12-17-2026).
+NOT_SCORED = "Not Scored"
+UNSCORED_AREAS = frozenset({"Storage Operations"})
+
+BUSIEST_TIME_FORMAT = "%m-%d-%Y %H:%M"
+
+
+def busiest_hour(values: pd.Series, times: pd.Series) -> dict | None:
+    """Return the busiest hour of a counter, or None for a short capture.
+
+    The busiest hour is the 60-minute window with the highest average. Only
+    full windows count, so one high reading at the start of a capture is never
+    an hour by itself. A capture of one hour or less holds no second window, so
+    it is judged as one period and None is returned.
+
+    A window that has lost more than half its readings to gaps is skipped. Its
+    average would describe too little of the hour.
+    """
+    frame = pd.DataFrame(
+        {
+            "time": pd.to_datetime(times, errors="coerce"),
+            "value": pd.to_numeric(values, errors="coerce"),
+        }
+    ).dropna()
+    if len(frame) < 2:
+        return None
+    frame = frame.sort_values("time")
+    interval = frame["time"].diff().median()
+    if pd.isna(interval) or interval <= pd.Timedelta(0):
+        return None
+    # A full window of N readings spans N - 1 intervals.
+    full_span = BUSIEST_WINDOW - interval
+    first = frame["time"].iloc[0]
+    if frame["time"].iloc[-1] - first <= full_span:
+        return None
+    series = frame.set_index("time")["value"]
+    expected = max(int(BUSIEST_WINDOW / interval), 1)
+    rolled = series.rolling(BUSIEST_WINDOW, min_periods=max(expected // 2, 1)).mean()
+    rolled = rolled[rolled.index >= first + full_span].dropna()
+    if rolled.empty:
+        return None
+    end = rolled.idxmax()
+    return {
+        "average": float(rolled.max()),
+        # A reading covers the interval before it, so the hour starts one
+        # window back. It is never shown before the first reading.
+        "start": max(end - BUSIEST_WINDOW, first),
+        "end": end,
+    }
+
+
+def counter_status(
+    average: float, busiest: float | None, threshold: dict | None
+) -> tuple[str, str]:
+    """Return (status, advisory reason) under the two-number rule.
+
+    ``busiest`` is None when the capture is one hour or less. The capture is
+    then one period and its average is the only number.
+    """
+    if threshold is None:
+        return "OK", ""
+    kind = threshold["type"]
+    if kind == "informational":
+        return NOT_SCORED, ""
+    # Gaps can leave the best full window a little under the capture average.
+    # The busiest hour is never reported below the average it is part of.
+    peak_hour = average if busiest is None else max(busiest, average)
+    limit = threshold["critical"]
+    if average > limit:
+        return "Critical", ""
+    if peak_hour > limit:
+        return "Warning", ADVISORY_BUSIEST_HOUR
+    if kind == "range" and peak_hour < threshold.get("min", 0):
+        # A virtual machine that stays under the range even in its busiest
+        # hour may have more vCPUs than it uses.
+        return "Warning", ADVISORY_UNDER_FLOOR
+    return "OK", ""
+
+
+def packet_status(increases: int, samples: int) -> tuple[str, str]:
+    """Return (status, advisory reason) for a packet error or discard counter."""
+    if increases <= 0 or samples <= 0:
+        return "OK", ""
+    if increases / samples * 100 > PACKET_FAIL_PERCENT:
+        return "Critical", ""
+    return "Warning", ADVISORY_PACKET_ISOLATED
+
+
+def busiest_window_text(start: str, end: str) -> str:
+    """Print a busiest hour once per date: "06-15-2026 01:00 to 02:00"."""
+    start_date, _, start_time = str(start).partition(" ")
+    end_date, _, end_time = str(end).partition(" ")
+    if start_date == end_date and end_time:
+        return f"{start_date} {start_time} to {end_time}"
+    return f"{start} to {end}"
+
+
+def counter_display_name(path: str) -> str:
+    r"""Return a counter as PerfMon names it, without the host.
+
+    "\\SERVER\PhysicalDisk(_Total)\Avg. Disk sec/Transfer" becomes
+    "PhysicalDisk(_Total)\Avg. Disk sec/Transfer". The report prints this form.
+    The cleaned identifier ("PhysicalDisk_Total_Avg_Disk_ms_Transfer") is for
+    column and file names only.
+    """
+    text = re.sub(r"^\\\\[^\\]+\\", "", str(path or ""))
+    return text.lstrip("\\")
+
+
 MEMORY_NOT_SUPPLIED = "physical memory was not supplied"
 COMMIT_LIMIT_MISSING = "capture has no Memory Commit Limit counter"
 
@@ -342,6 +481,13 @@ def counter_category(name: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+# Approved wording, 12-17-2026. The area is context only and is not scored.
+STORAGE_OPERATIONS_NOTE = (
+    "Context only. Not scored. The guide's 5,000 transfers per second describes "
+    "what the storage should support."
+)
+
+
 def is_total_disk_queue(name: str) -> bool:
     """The _Total disk queue, the one threshold the disk count scales.
 
@@ -467,25 +613,24 @@ def get_threshold(
             "critical": 0,
             "warn": None,
             "label": "~= 0 increase (no packet errors/discards)",
-            "note": (
-                "Packet errors and discards should approach zero per interface. "
-                "Evaluated as the non-negative increase between samples"
-            ),
+            # Short on purpose (Duncan, 12-17-2026). How an increase is
+            # counted is on the workbook's How Results Are Judged sheet.
+            "note": "Packet errors and discards should approach zero.",
         }
 
     if "Disk_Transfers_sec" in name:
         return {
             "type": "informational",
-            "label": "Context counter with no pass/fail limit. It is scored as Pass. The 5,000 transfers/sec guide value is for reference only.",
-            "note": "Context counter with no pass/fail limit. It is scored as Pass. The 5,000 transfers/sec guide value is for reference only.",
+            "label": STORAGE_OPERATIONS_NOTE,
+            "note": STORAGE_OPERATIONS_NOTE,
         }
 
     if "Usage_Peak" in name:
         note = (
-            f"Page file in use should be <= 5% of physical memory. "
-            f"Physical memory of the analyzed system: {memory_gb} GB "
-            f"(the host the PerfMon capture is from, which may differ from the "
-            f"root server)."
+            # Short on purpose (Duncan, 12-17-2026). The capture heading names
+            # the server the capture came from. The no-break space keeps the
+            # number and "GB" on one line in a narrow table cell.
+            f"<= 5% of physical memory. This server has {memory_gb}\u00a0GB."
             if memory_gb > 0
             else "Page file in use should be <= 5% of physical memory. "
             "Physical memory was not supplied, so this area cannot be verified. "
@@ -555,6 +700,108 @@ SECTION_COUNTER_RULES: "OrderedDict[str, list[str]]" = OrderedDict(
 )
 
 
+# ---------------------------------------------------------------------------
+# How Results Are Judged. One row per area. The workbook prints this sheet so a
+# consultant can see what the module did. Docs/Reference/Perfmon_Counter_Reference.md
+# holds the same rules for maintainers. Change both together.
+# Approved wording, 12-17-2026.
+# ---------------------------------------------------------------------------
+JUDGING_SHEET = "How Results Are Judged"
+JUDGING_HEADERS = ["Area", "NFR item", "Counter", "Limit", "Pass", "Advisory", "Fail"]
+JUDGING_WIDTHS = [22, 12, 38, 30, 34, 38, 38]
+_PASS_RULE = "The busiest hour averages within the limit."
+_ADVISORY_RULE = "Only the busiest hour is over the limit."
+_FAIL_RULE = "The capture average is over the limit too."
+JUDGING_NOTES = [
+    "How Results Are Judged",
+    "Each counter is read two ways: its average across the capture and its "
+    "average in its busiest hour.",
+    "The busiest hour is the 60 minutes with the highest average. A capture of "
+    "one hour or less is judged as one period.",
+    "Each area takes the status of its worst counter.",
+    "Points: Pass 100, Advisory 55, Cannot Verify 25, Fail 0. Storage Operations "
+    "is not scored.",
+    "The limits come from the NFR guide. The 60-minute window and the 5% network "
+    "value are this assessment's own values.",
+]
+JUDGING_RULES = [
+    {
+        "Area": "Storage Queue Depth",
+        "NFR item": "PRF-INF-01",
+        "Counter": "PhysicalDisk: Current Disk Queue Length and Avg. Disk Queue Length",
+        "Limit": "1 or less per physical disk",
+        "Pass": _PASS_RULE,
+        "Advisory": _ADVISORY_RULE,
+        "Fail": _FAIL_RULE,
+    },
+    {
+        "Area": "Storage Latency",
+        "NFR item": "PRF-INF-02",
+        "Counter": "PhysicalDisk: Avg. Disk sec/Transfer, shown in ms",
+        "Limit": "1 ms or less",
+        "Pass": _PASS_RULE,
+        "Advisory": _ADVISORY_RULE,
+        "Fail": _FAIL_RULE,
+    },
+    {
+        "Area": "Storage Operations",
+        "NFR item": "PRF-INF-03",
+        "Counter": "PhysicalDisk: Disk Transfers/sec",
+        "Limit": "None. Context only.",
+        "Pass": "Not scored.",
+        "Advisory": "Not scored.",
+        "Fail": "Not scored.",
+    },
+    {
+        "Area": "CPU Utilization",
+        "NFR item": "PRF-INF-04",
+        "Counter": "Processor(_Total): % Processor Time",
+        "Limit": "80% or less. 50% to 80% on a virtual machine.",
+        "Pass": _PASS_RULE,
+        "Advisory": "Only the busiest hour is over 80%. On a virtual machine, "
+        "also when the busiest hour is under 50%.",
+        "Fail": "The capture average is over 80% too.",
+    },
+    {
+        "Area": "CPU Latency",
+        "NFR item": "PRF-INF-05",
+        "Counter": "System: Processor Queue Length",
+        "Limit": "4 or less",
+        "Pass": _PASS_RULE,
+        "Advisory": _ADVISORY_RULE,
+        "Fail": _FAIL_RULE,
+    },
+    {
+        "Area": "CPU Privileged Time",
+        "NFR item": "PRF-INF-06",
+        "Counter": "Processor(_Total): % Privileged Time",
+        "Limit": "10% or less of total CPU time",
+        "Pass": _PASS_RULE,
+        "Advisory": _ADVISORY_RULE,
+        "Fail": _FAIL_RULE,
+    },
+    {
+        "Area": "Network Health",
+        "NFR item": "PRF-INF-07",
+        "Counter": "Network Interface: Packets Outbound Discarded, Packets "
+        "Outbound Errors, Packets Received Discarded, Packets Received Errors",
+        "Limit": "Should approach zero",
+        "Pass": "No reading shows an increase.",
+        "Advisory": "A reading shows an increase.",
+        "Fail": "More than 5% of readings show an increase.",
+    },
+    {
+        "Area": "Memory Health",
+        "NFR item": "PRF-INF-09",
+        "Counter": "Paging File(_Total): % Usage Peak",
+        "Limit": "5% or less of physical memory",
+        "Pass": "The peak since the server last started is within the limit.",
+        "Advisory": "Not used.",
+        "Fail": "The peak since the server last started is over the limit.",
+    },
+]
+
+
 def counter_section(counter_name: str) -> str:
     for section, tokens in SECTION_COUNTER_RULES.items():
         if any(token in counter_name for token in tokens):
@@ -566,6 +813,22 @@ def counter_section(counter_name: str) -> str:
 
 def status_rank(status: str) -> int:
     return {"Critical": 0, "Warning": 1, "Not Available": 2, "OK": 3}.get(status, 4)
+
+
+# The labels a reader sees. The workbook, the report and the scorecard use the
+# same five (approved 12-17-2026).
+STATUS_LABELS = {
+    "OK": "Pass",
+    "Warning": "Advisory",
+    "Critical": "Fail",
+    "Not Available": "Cannot Verify",
+    NOT_SCORED: "Not scored",
+}
+
+
+def status_label(status: str) -> str:
+    """Return the reader-facing label for an internal status."""
+    return STATUS_LABELS.get(str(status or ""), str(status or "Unknown"))
 
 
 def fmt_number(value) -> str:
@@ -596,7 +859,7 @@ def is_no_limit(threshold: str) -> bool:
     """A counter reviewed for saturation or flat-lining, with no pass or fail limit."""
     text = str(threshold or "").strip().lower()
     return "no passive fail" in text or text.startswith(
-        ("no saturation", "no limit", "context counter")
+        ("no saturation", "no limit", "context counter", "context only")
     )
 
 
@@ -662,6 +925,20 @@ def count_phrase(count: int, singular: str, plural: str | None = None) -> str:
     return f"{count} {word}"
 
 
+def distinct_series(findings: list[dict]) -> list[dict]:
+    """Drop a finding whose readings repeat an earlier one in the list."""
+    seen: set[str] = set()
+    kept = []
+    for item in findings:
+        digest = str(item.get("RawSeriesDigest") or "")
+        if digest and digest in seen:
+            continue
+        if digest:
+            seen.add(digest)
+        kept.append(item)
+    return kept
+
+
 def observation_for_findings(section: str, section_findings: list[dict]) -> dict:
     if not section_findings:
         return {
@@ -674,9 +951,9 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
             ),
             "counters": [],
             "counters_detail": [],
+            "scored": section not in UNSCORED_AREAS,
             "threshold": "No matching counter data",
             "threshold_source": "",
-            "confidence": "Not Available",
             "peak_violation_window": "",
             "samples": 0,
             "violations": 0,
@@ -701,21 +978,65 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
     samples = int(worst.get("Samples", 0) or 0)
     violations = int(worst.get("Violations", 0) or 0)
     warnings = int(worst.get("Warnings", 0) or 0)
-    violation_pct = fmt_number(worst.get("ViolationPercent", 0))
-    warning_pct = fmt_number(worst.get("WarningPercent", 0))
+    # The percent comes from the two counts beside it when the finding holds
+    # none, so the sentence can never print a count next to 0%.
+    violation_share = float(worst.get("ViolationPercent") or 0)
+    if not violation_share and violations and samples:
+        violation_share = violations / samples * 100
+    violation_pct = fmt_number(violation_share)
     average = fmt_number(worst.get("Average", 0))
     maximum = fmt_number(worst.get("Maximum", 0))
     peak_window = worst.get("PeakViolationWindow", "No threshold breach detected")
-    confidence = worst.get("Confidence", "Unknown")
     threshold_src = worst.get("ThresholdSource", "")
 
     unit = AREA_UNITS.get(section, "")
     limit = limit_phrase(threshold, section)
-    window = str(peak_window).replace(" - ", " to ")
     floor_ceiling = vm_range(threshold)
     packet = is_packet_counter(str(worst.get("Counter", "")))
     peak_basis = is_peak_since_restart(str(worst.get("Counter", "")))
+    name = str(worst.get("DisplayName") or worst.get("Counter") or "This counter")
+    reason = str(worst.get("AdvisoryReason") or "")
+    busiest = worst.get("BusiestHourAverage")
+    busiest_text = fmt_number(busiest) if busiest is not None else ""
+    busiest_window = busiest_window_text(
+        worst.get("BusiestHourStart", ""), worst.get("BusiestHourEnd", "")
+    )
+    # A capture of one hour or less has no busiest hour. It is one period.
+    one_period = busiest is None
+    if status == "Warning" and not reason and not packet:
+        # A finding built without a reason, such as one from an older run.
+        # Under the floor is the only Advisory a one-period capture can hold.
+        under_floor = bool(floor_ceiling) and (
+            one_period or float(busiest) < float(floor_ceiling[0])
+        )
+        if under_floor or one_period:
+            reason = ADVISORY_UNDER_FLOOR
+    # The note states a fact about the capture, so it prints only when the
+    # capture really is that short. A longer capture with gaps too wide for
+    # any full hour is also judged on its average, but without this note.
+    capture_span = pd.to_datetime(
+        worst.get("SampleEnd"), format=BUSIEST_TIME_FORMAT, errors="coerce"
+    ) - pd.to_datetime(
+        worst.get("SampleStart"), format=BUSIEST_TIME_FORMAT, errors="coerce"
+    )
+    short_capture = pd.isna(capture_span) or capture_span <= BUSIEST_WINDOW
+    one_period_note = (
+        " The capture is one hour or less, so it is judged as one period."
+        if one_period and short_capture
+        else ""
+    )
+    if floor_ceiling:
+        limit_sentence = (
+            f"The guide gives a range of {floor_ceiling[0]}% to {floor_ceiling[1]}% "
+            "for a virtual machine."
+        )
+    else:
+        limit_sentence = f"The limit is {limit.removeprefix('a limit of ')}."
+    over_count = f"{violations:,} of {samples:,} readings"
+    highest = f"The highest reading was {maximum}{unit}."
 
+    # Approved wording, 12-17-2026. Each sentence carries one number, so the
+    # paragraph reads as a list of facts.
     if peak_basis and status in {"Critical", "OK"}:
         # Approved wording, 12-10-2026. The counter holds its peak since the
         # last restart, so it is judged on the peak.
@@ -733,46 +1054,61 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
                 f"{page_file_percent(worst['CaptureMaximum'])}% of physical memory."
             )
     elif status == "Not Available" and worst.get("NotScoredReason"):
-        reason = str(worst["NotScoredReason"])
+        not_scored = str(worst["NotScoredReason"])
         result = (
-            f"{reason[:1].upper()}{reason[1:]}, so this area cannot be verified. "
-            "Cannot Verify earns 25 points in the score. PRF-INF-09 measures page "
-            "file use against physical memory."
+            f"{not_scored[:1].upper()}{not_scored[1:]}, so this area cannot be "
+            "verified. Cannot Verify earns 25 points in the score. PRF-INF-09 "
+            "measures page file use against physical memory."
         )
     elif status == "Not Available":
         result = (
-            f"No readings were recorded for {worst.get('Counter', 'this counter')} "
+            f"No readings were recorded for {name} "
             f"during this capture window, so it could not be checked against {limit}. "
             "Do not treat this area as validated."
         )
-    elif status == "Critical" and packet:
-        result = (
-            "The standard was not met for this capture window. Packet errors or "
-            "discards were added between samples. The worst counter added "
-            f"{average} per sample on average and peaked at {maximum}. "
-            f"{violations} of {samples} readings showed an increase."
-        )
+    elif packet and status in {"Critical", "Warning"}:
+        added = float(worst.get("TotalAdded") or 0)
+        packets = f"{added:,.0f} packet" + ("" if added == 1 else "s")
+        if status == "Critical":
+            result = (
+                f"The standard was not met. {name} rose in {over_count} "
+                f"({violation_pct}%) and added {packets} in total. The area fails "
+                f"when more than {PACKET_FAIL_PERCENT:g}% of readings show an "
+                "increase."
+            )
+        else:
+            result = (
+                f"This area is Advisory. {name} rose in {over_count} and added "
+                f"{packets} in total. The guide says these counters should "
+                "approach zero."
+            )
     elif status == "Critical":
-        result = (
-            "The standard was not met for this capture window. The worst counter "
-            f"averaged {average}{unit} against {limit}."
-        )
+        result = f"The standard was not met. {name} averaged {average}{unit} across the capture"
+        if not one_period:
+            result += f" and {busiest_text}{unit} in its busiest hour, {busiest_window}"
         result += (
-            f" {violations} of {samples} readings ({violation_pct}%) were over the "
-            f"limit. Peak: {maximum}{unit}. Breach window: {window}."
+            f". {limit_sentence}{one_period_note} {over_count} ({violation_pct}%) "
+            f"were over the limit. {highest}"
         )
-    elif status == "Warning" and floor_ceiling:
-        floor, ceiling = floor_ceiling
-        result = (
-            f"The worst counter averaged {average}%, under the {floor}% floor of the "
-            f"{floor}% to {ceiling}% range the guide gives for a virtual machine, so "
-            f"this area is Advisory. It peaked at {maximum}%. {warnings} of {samples} "
-            f"readings ({warning_pct}%) were under {floor}%."
-        )
+    elif status == "Warning" and reason == ADVISORY_UNDER_FLOOR:
+        if one_period:
+            result = (
+                f"This area is Advisory. {name} averaged {average}{unit} across "
+                f"the capture. {limit_sentence}{one_period_note} {highest}"
+            )
+        else:
+            result = (
+                f"This area is Advisory. {name} averaged {busiest_text}{unit} in "
+                f"its busiest hour, {busiest_window}, and {average}{unit} across "
+                f"the capture. {limit_sentence} {highest}"
+            )
     elif status == "Warning":
         result = (
-            f"The worst counter averaged {average}{unit} against {limit}, so this area "
-            f"is Advisory. It peaked at {maximum}{unit}."
+            f"This area is Advisory. {name} averaged {busiest_text}{unit} in its "
+            f"busiest hour, {busiest_window}. {limit_sentence} Across the capture "
+            f"it averaged {average}{unit}, which is within the "
+            f"{'range' if floor_ceiling else 'limit'}. {over_count} "
+            f"({violation_pct}%) were over the limit. {highest}"
         )
     elif threshold == "No threshold defined":
         result = (
@@ -781,53 +1117,43 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
         )
     elif is_no_limit(threshold):
         result = (
-            "Context counter with no pass/fail limit. It is scored as Pass. The 5,000 transfers/sec guide value is for reference only. "
-            f"The highest reading was {maximum} and the average was {average} across "
-            f"{samples} readings."
+            "Context only. This area is not scored. The guide's 5,000 transfers "
+            "per second describes what the storage should support. It is not a "
+            f"limit on these readings. The highest reading was {maximum} and the "
+            f"average was {average} across {samples:,} readings."
         )
     elif packet:
         result = (
             "No packet errors or discards were added between samples across "
-            f"{samples} readings."
+            f"{samples:,} readings."
         )
     else:
         result = (
-            "The standard was met for this capture window. The worst counter "
-            f"averaged {average}{unit} against {limit} across {samples} readings, "
-            f"with a peak of {maximum}{unit}."
+            f"The standard was met. {name} averaged {average}{unit} across the capture"
         )
-        if violations == 1:
-            result += (
-                " 1 reading was briefly over the limit, but the average stayed within it."
-            )
-        elif violations:
-            result += (
-                f" {violations} readings were briefly over the limit, but the average "
-                "stayed within it."
-            )
+        if not one_period:
+            result += f" and {busiest_text}{unit} in its busiest hour, {busiest_window}"
+        result += f". {limit_sentence}{one_period_note}"
+        if violations:
+            verb = "was" if violations == 1 else "were"
+            result += f" {over_count} {verb} over the limit."
+        result += f" {highest}"
 
-    if confidence and confidence != "High" and status != "Not Available":
-        if confidence == "Medium":
-            # Medium means a value was supplied by the user, not detected.
+    # Count each series once. On a 1-disk host the _Total and the disk
+    # instance hold the same readings, so they are one counter to the reader.
+    distinct = distinct_series(ordered)
+    if len(distinct) > 1:
+        non_ok = [
+            item for item in distinct if item.get("Status") not in {"OK", NOT_SCORED}
+        ]
+        if len(non_ok) > 1:
             result += (
-                " Confidence is medium because one or more hardware context "
-                "values were supplied or inferred and not detected from the capture."
-            )
-        else:
-            result += f" Confidence is {confidence.lower()} because one or more hardware context values were inferred or not supplied."
-
-    if len(ordered) > 1:
-        non_ok = [item for item in ordered if item.get("Status") != "OK"]
-        if non_ok:
-            review_verb = "needs" if len(non_ok) == 1 else "need"
-            result += (
-                f" {count_phrase(len(non_ok), 'related counter')} {review_verb} review "
+                f" {count_phrase(len(non_ok), 'related counter')} need review "
                 "in this section."
             )
-        else:
-            reviewed_verb = "was" if len(ordered) == 1 else "were"
+        elif not non_ok:
             result += (
-                f" {count_phrase(len(ordered), 'related counter')} {reviewed_verb} reviewed"
+                f" {count_phrase(len(distinct), 'related counter')} were reviewed"
                 + ("." if is_no_limit(threshold) else " and all met the standard.")
             )
 
@@ -839,10 +1165,17 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
         "counters_detail": [
             {
                 "counter": item.get("Counter", ""),
+                "display_name": item.get("DisplayName") or item.get("Counter", ""),
+                # Two counters with one digest hold the same readings.
+                "series_digest": item.get("RawSeriesDigest", ""),
                 "category": item.get("Category", ""),
                 "status": item.get("Status", ""),
-                "confidence": item.get("Confidence", ""),
                 "average": item.get("Average"),
+                "busiest_hour_average": item.get("BusiestHourAverage"),
+                "busiest_hour_start": item.get("BusiestHourStart", ""),
+                "busiest_hour_end": item.get("BusiestHourEnd", ""),
+                "advisory_reason": item.get("AdvisoryReason", ""),
+                "total_added": item.get("TotalAdded"),
                 "maximum": item.get("Maximum"),
                 "violations": item.get("Violations", 0),
                 "violation_percent": item.get("ViolationPercent", 0),
@@ -862,10 +1195,19 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
             for item in ordered
         ],
         "worst_counter": worst.get("Counter", ""),
+        "worst_counter_display": name if worst.get("Counter") else "",
+        # False for an area shown for context. It is left out of the score.
+        "scored": section not in UNSCORED_AREAS,
         "threshold": threshold,
         "threshold_source": threshold_src,
-        "confidence": confidence,
         "average": worst.get("Average"),
+        # None when the capture is one hour or less and is judged as one period.
+        "busiest_hour_average": busiest,
+        "busiest_hour_start": worst.get("BusiestHourStart", ""),
+        "busiest_hour_end": worst.get("BusiestHourEnd", ""),
+        "busiest_hour_text": "" if one_period else busiest_window,
+        "advisory_reason": reason,
+        "total_added": worst.get("TotalAdded"),
         "maximum": worst.get("Maximum"),
         "violations": violations,
         "warnings": warnings,
@@ -897,6 +1239,9 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
         for section in SECTION_COUNTER_RULES
     }
 
+    # The status counts stay per counter. The workbook and older readers use
+    # them. The summary sentence counts areas, as the scorecard does. Counting
+    # counters gave "6 of 16" beside a scorecard that said "4".
     total = len(findings)
     critical = sum(1 for item in findings if item.get("Status") == "Critical")
     warning = sum(1 for item in findings if item.get("Status") == "Warning")
@@ -913,28 +1258,31 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
         ),
     )[:3]
 
+    scored = [item for item in sections.values() if item.get("scored", True)]
+    failed = sum(1 for item in scored if item.get("status") == "Critical")
+    advisory = sum(1 for item in scored if item.get("status") == "Warning")
+    passed = sum(1 for item in scored if item.get("status") == "OK")
+    cannot = sum(1 for item in scored if item.get("status") == "Not Available")
     parts = []
-    if critical:
-        parts.append(f"{critical} did not meet the standard")
-    if warning:
-        parts.append(f"{warning} {'was' if warning == 1 else 'were'} Advisory")
-    if ok:
-        parts.append(f"{ok} met it")
-    if unavailable:
-        parts.append(f"{unavailable} could not be verified")
-    rollup = (
-        f"The {total} counters roll up into the {len(sections)} areas in the "
-        "PerfMon Counters summary at the start of this section. Each area takes the status of its worst counter."
-    )
-    if ok == total:
-        posture = f"All {total} counters reviewed met the standard. {rollup}"
+    if failed:
+        parts.append(f"{failed} failed")
+    if advisory:
+        parts.append(f"{advisory} {'is' if advisory == 1 else 'are'} Advisory")
+    if passed:
+        parts.append(f"{passed} passed")
+    if cannot:
+        parts.append(f"{cannot} could not be verified")
+    rollup = "Each area takes the status of its worst counter."
+    unscored = [name for name in sections if name in UNSCORED_AREAS]
+    if unscored:
+        rollup += f" {' and '.join(unscored)} is context only and is not scored."
+    if passed == len(scored):
+        posture = f"All {len(scored)} scored areas passed. {rollup}"
     else:
-        if not critical:
-            parts.insert(0, "none failed the standard")
         joined = (
             parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
         )
-        posture = f"Of the {total} counters reviewed, {joined}. {rollup}"
+        posture = f"Of the {len(scored)} scored areas, {joined}. {rollup}"
 
     env = {row.get("Setting"): row.get("Value") for row in env_rows}
     analyzed_system = str(env.get("Analyzed System") or "Not detected")
@@ -946,9 +1294,13 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
             f"{env.get('Sample End', 'unknown')} across {env.get('Sample Count', 'unknown')} readings."
         ),
     ]
+
+    def shown(item: dict) -> str:
+        return str(item.get("DisplayName") or item.get("Counter") or "")
+
     review_items = []
     for item in worst:
-        if item.get("Status") == "OK":
+        if item.get("Status") in {"OK", NOT_SCORED}:
             continue
         if item.get("Status") == "Not Available":
             reason = (
@@ -956,16 +1308,16 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
                 if item.get("NotScoredReason") == MEMORY_NOT_SUPPLIED
                 else "no samples recorded"
             )
-            review_items.append(f"{item.get('Counter')} - Cannot Verify; {reason}")
+            review_items.append(f"{shown(item)} - Cannot Verify; {reason}")
         elif is_peak_since_restart(item.get("Counter", "")):
             review_items.append(
-                f"{item.get('Counter')} - {item.get('Status')}; "
+                f"{shown(item)} - {status_label(item.get('Status'))}; "
                 f"peak since restart {page_file_percent(item.get('Maximum'))}"
             )
         else:
             review_items.append(
-                f"{item.get('Counter')} - {item.get('Status')}; "
-                f"peak {fmt_number(item.get('Maximum'))}"
+                f"{shown(item)} - {status_label(item.get('Status'))}; "
+                f"highest reading {fmt_number(item.get('Maximum'))}"
             )
     if review_items:
         summary_lines.append("Highest-priority review items:")
@@ -973,7 +1325,7 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
         summary_lines.append("Highest-priority review items: none identified.")
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "source_script": "get_perfmon_charts.py",
         "environment": env,
         "summary": {
@@ -983,6 +1335,14 @@ def build_perfmon_observations(findings: list[dict], env_rows: list[dict]) -> di
                 "Not Available": unavailable,
                 "OK": ok,
                 "Total": total,
+            },
+            # Per area, the count the summary sentence and the scorecard give.
+            "area_counts": {
+                "Critical": failed,
+                "Warning": advisory,
+                "Not Available": cannot,
+                "OK": passed,
+                "Scored": len(scored),
             },
             "lines": summary_lines,
             "priority_items": review_items,
@@ -995,26 +1355,6 @@ def export_perfmon_observations(observations: dict, chart_folder: str | Path) ->
     out_path = Path(chart_folder) / "perfmon_observations.json"
     out_path.write_text(json.dumps(observations, indent=2), encoding="utf-8")
     return out_path
-
-
-def confidence_rating(name: str, mem_src: str, cpu_src: str, disk_src: str) -> str:
-    """Confidence follows the threshold. Only a threshold built from a hardware
-    context value can lose confidence: Memory Health uses physical memory and
-    the _Total disk queue uses the disk count. Every other limit is fixed.
-    """
-    high = {"Detected from BLG"}
-    medium = {"User Supplied", "Parameter Supplied"}
-    if "Usage_Peak" in name:
-        src = mem_src
-    elif is_total_disk_queue(name):
-        src = disk_src
-    else:
-        return "High"
-    if src in high:
-        return "High"
-    if src in medium:
-        return "Medium"
-    return "Low"
 
 
 def peak_violation_window(df: pd.DataFrame, col: str, threshold: dict | None) -> str:
@@ -1361,6 +1701,14 @@ def load_and_normalize(csv_path: str) -> tuple[pd.DataFrame, list[str]]:
             counter_cols.append(clean)
 
     df = raw.rename(columns=rename_map)
+    # The report prints a counter as PerfMon names it. A capture from several
+    # hosts keeps the host, so two servers' counters stay apart.
+    df.attrs["counter_display"] = {
+        clean: (
+            str(raw_name).lstrip("\\") if include_host else counter_display_name(raw_name)
+        )
+        for raw_name, clean in rename_map.items()
+    }
     df.attrs["perfmon_hosts"] = perfmon_hosts
     df.attrs["perfmon_host_label"] = perfmon_host_label(perfmon_hosts)
     df.insert(0, "Sample", range(1, len(df) + 1))
@@ -1426,6 +1774,7 @@ def analyze(
     analysis_df = df.copy()
     findings = []
     new_cols = {}  # accumulated then concat'd once to avoid fragmentation
+    display_names = df.attrs.get("counter_display") or {}
 
     for col in counter_cols:
         if col not in df.columns:
@@ -1450,10 +1799,17 @@ def analyze(
             findings.append(
                 {
                     "Counter": col,
+                    "DisplayName": display_names.get(col, col),
                     "Category": counter_category(col),
                     "Status": "Not Available",
-                    "Confidence": "Not Available",
+                    "AdvisoryReason": "",
                     "Average": None,
+                    # The same keys as a counter with readings, so every row
+                    # of the Findings sheet has every column.
+                    "BusiestHourAverage": None,
+                    "BusiestHourStart": "",
+                    "BusiestHourEnd": "",
+                    "TotalAdded": None,
                     "Maximum": None,
                     "Violations": 0,
                     "ViolationPercent": 0.0,
@@ -1485,21 +1841,28 @@ def analyze(
             chart_df[col] = chart_df[col].clip(upper=cap)
             capped_times = [str(t) for t in df.loc[analysis_df[col] > cap, "Time"]]
 
-        # Per-sample status drives the violation counts shown as detail. It uses
-        # the real readings, not the values clipped for the chart, so a spike the
-        # chart flattens is still counted. The counter's overall status is judged
-        # on the AVERAGE, not the peak (2026-07-02, per user: a transient spike
-        # must not fail an otherwise-healthy counter; the sustained average is
-        # what scores).
+        # Per-sample status drives the counts of readings over the limit and
+        # the chart colors. It uses the real readings, not the values clipped
+        # for the chart, so a spike the chart flattens is still counted.
         statuses = analysis_df[col].apply(lambda v: sample_status(v, thr))
         n_crit = int((statuses == "Critical").sum())
         n_warn = int((statuses == "Warning").sum())
         n_samp = int(vals.count())
 
-        overall = sample_status(avg_val, thr)
-
         v_pct = round(n_crit / n_samp * 100, 2) if n_samp > 0 else 0.0
         w_pct = round(n_warn / n_samp * 100, 2) if n_samp > 0 else 0.0
+
+        # The counter's overall status follows the two-number rule: the capture
+        # average and the busiest hour (approved 12-17-2026, see BUSIEST_WINDOW).
+        # A packet counter is judged on how many readings show an increase.
+        packet = is_packet_counter(col)
+        busy = None if packet else busiest_hour(analysis_df[col], df["Time"])
+        if packet:
+            overall, advisory_reason = packet_status(n_crit, n_samp)
+        else:
+            overall, advisory_reason = counter_status(
+                avg_val, busy["average"] if busy else None, thr
+            )
 
         # Paging File % Usage Peak holds the highest use since the server last
         # started, so every reading repeats one value that may predate the
@@ -1509,7 +1872,7 @@ def analyze(
         peak_basis = is_peak_since_restart(col)
         capture_range: dict[str, float] = {}
         if peak_basis:
-            overall = sample_status(max_val, thr)
+            overall, advisory_reason, busy = sample_status(max_val, thr), "", None
             usage_col = page_file_usage_column(df, col)
             if usage_col:
                 in_capture = page_file_percent_of_memory(
@@ -1534,10 +1897,22 @@ def analyze(
         findings.append(
             {
                 "Counter": col,
+                "DisplayName": display_names.get(col, col),
                 "Category": counter_category(col),
                 "Status": overall,
-                "Confidence": confidence_rating(col, mem_src, cpu_src, disk_src),
+                "AdvisoryReason": advisory_reason,
                 "Average": None if peak_basis else avg_val,
+                # None when the capture is one hour or less. Never below the
+                # capture average, which the busiest hour is part of.
+                "BusiestHourAverage": max(busy["average"], avg_val) if busy else None,
+                "BusiestHourStart": busy["start"].strftime(BUSIEST_TIME_FORMAT)
+                if busy
+                else "",
+                "BusiestHourEnd": busy["end"].strftime(BUSIEST_TIME_FORMAT)
+                if busy
+                else "",
+                # Packets added across the capture, for a packet counter only.
+                "TotalAdded": float(vals.sum()) if packet else None,
                 "Maximum": max_val,
                 "CappedSampleTimes": capped_times,
                 "RawSeriesDigest": hashlib.sha256(
@@ -1623,11 +1998,13 @@ def export_excel(
         "crit": base_formats["status_fail"],
         "unavailable": base_formats["status_neutral"],
     }
+    # The Status column prints the reader-facing labels, as the report does.
     status_fmt = {
-        "OK": fmt["ok"],
-        "Warning": fmt["warn"],
-        "Critical": fmt["crit"],
-        "Not Available": fmt["unavailable"],
+        status_label("OK"): fmt["ok"],
+        status_label("Warning"): fmt["warn"],
+        status_label("Critical"): fmt["crit"],
+        status_label("Not Available"): fmt["unavailable"],
+        status_label(NOT_SCORED): fmt["unavailable"],
     }
 
     def write_header_row(ws, headers: list[str], row: int = 0):
@@ -1666,6 +2043,21 @@ def export_excel(
     )
     ws_env.autofit()
 
+    # ---- How Results Are Judged --------------------------------------------
+    # The rules the module applied, so a consultant can see what the automation
+    # did without reading the code.
+    ws_rules = wb.add_worksheet(JUDGING_SHEET)
+    wrap = wb.add_format({"text_wrap": True, "valign": "top"})
+    for r, line in enumerate(JUDGING_NOTES):
+        ws_rules.write_string(r, 0, line)
+    rules_top = len(JUDGING_NOTES) + 1
+    write_header_row(ws_rules, JUDGING_HEADERS, row=rules_top)
+    for r, rule in enumerate(JUDGING_RULES, rules_top + 1):
+        for c, key in enumerate(JUDGING_HEADERS):
+            ws_rules.write_string(r, c, rule[key], wrap)
+    for c, width in enumerate(JUDGING_WIDTHS):
+        ws_rules.set_column(c, c, width)
+
     # ---- Findings ----------------------------------------------------------
     ws_find = wb.add_worksheet("Findings")
     hidden_keys = {
@@ -1673,16 +2065,23 @@ def export_excel(
         "RawSeriesDigest",
         "CaptureMinimum",
         "CaptureMaximum",
+        "DisplayName",
+        "AdvisoryReason",
+        "TotalAdded",
     }
     f_keys = [k for k in findings[0] if k not in hidden_keys] if findings else []
     s_col = f_keys.index("Status") if "Status" in f_keys else -1
 
     def sheet_row(finding: dict) -> list:
         # Findings keep full precision. The sheets show 2 places, as before.
+        # A key one finding lacks prints as a blank cell.
         return [
             round(finding[k], 2)
-            if k in {"Average", "Maximum"} and isinstance(finding[k], float)
-            else finding[k]
+            if k in {"Average", "Maximum", "BusiestHourAverage"}
+            and isinstance(finding.get(k), float)
+            else status_label(finding.get(k))
+            if k == "Status"
+            else finding.get(k)
             for k in f_keys
         ]
 
@@ -2498,6 +2897,7 @@ def main() -> None:
     log.detail("Workbook includes")
     for sheet in [
         "Environment",
+        JUDGING_SHEET,
         "Findings",
         "Worst Offenders",
         "Raw Data",

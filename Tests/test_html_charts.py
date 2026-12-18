@@ -460,8 +460,14 @@ def test_perfmon_scorecard_names_the_area_judged_on_its_peak() -> None:
     ]
 
     assert (
-        "values are capture averages${peakNote}" in section
+        "values are ${basis}${peakNote}" in section
         and "` except ${peakAreas.join(' and ')}`" in section
+    )
+    # Approved 12-17-2026: a tile shows the busiest-hour average. A capture
+    # of one hour or less has none, so its tiles show the capture average.
+    assert (
+        "d.valueBasis === 'busiest' ? 'busiest-hour averages' : 'capture averages'"
+        in section
     )
     assert "(d.peakAreas || [])" in section
     caption = html[html.index("function srcPerfmonCaption") :][:900]

@@ -83,9 +83,13 @@ def test_udp_denominator_includes_records_without_relay(tmp_path):
 def test_storage_operations_reference_is_not_a_pass_limit():
     threshold = perfmon.get_threshold("PhysicalDisk_Total_Disk_Transfers_sec")
     assert threshold.get("critical") is None
-    assert "Context counter" in threshold["label"]
-    assert "no pass/fail limit" in threshold["label"]
-    assert "It is scored as Pass" in threshold["label"]
+    # Approved 12-17-2026: shown for context and left out of the score. It
+    # used to be scored as Pass, which gave every capture 100 points for it.
+    assert threshold["label"] == (
+        "Context only. Not scored. The guide's 5,000 transfers per second "
+        "describes what the storage should support."
+    )
+    assert "scored as Pass" not in threshold["label"]
 
 
 def _filldb_rows():

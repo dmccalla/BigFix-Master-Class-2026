@@ -5,6 +5,26 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Judge each PerfMon counter on two numbers: its average across the capture
+  and its average in its busiest hour. An area is Advisory when only the
+  busiest hour is over the limit. It fails when the capture average is over
+  the limit too. A result no longer depends on how long the capture ran.
+- Report an isolated packet error or discard as Advisory in Network Health.
+  The area fails when more than 5% of readings show an increase.
+- Show Storage Operations for context and leave it out of the PerfMon score.
+  The score covers the other seven areas.
+- Add a "How Results Are Judged" sheet to the PerfMon workbook.
+- Name PerfMon counters as PerfMon names them. Give each figure its own line
+  and unit in the Assessment by Area table.
+- Count PerfMon areas the same way in the Capture Summary and the scorecard.
+- List each PerfMon recommended action as its own short line.
+- Ask for the physical RAM, not a new capture, when Memory Health cannot be
+  verified only because RAM is missing.
+- Remove the confidence sentence from PerfMon observations. Remove the
+  Confidence column from the PerfMon workbook.
+- Shorten the Network Health and Memory Health limit text in the PerfMon
+  Assessment by Area table.
+
 - Format PerfMon and Client Loop Mini Report findings with distinct status,
   evidence, and recommended action paragraphs.
 - Update the development lock from filelock 4.2.9 to 4.3.3. This resolves

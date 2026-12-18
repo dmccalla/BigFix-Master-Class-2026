@@ -299,9 +299,7 @@ def test_memory_health_observation_uses_the_approved_wording() -> None:
         "The standard was not met. Page file use peaked at 13.2% of physical memory "
         "since the server last started. The limit is 5%. This counter holds its "
         "peak until the next restart, so the peak may predate the capture. During "
-        "the capture, page file use ranged from 7.8% to 12.1% of physical memory. "
-        "Confidence is medium because one or more hardware context values were "
-        "supplied or inferred and not detected from the capture."
+        "the capture, page file use ranged from 7.8% to 12.1% of physical memory."
     )
     assert "averaged" not in observation["observation"]
     assert "Breach window" not in observation["observation"]
@@ -321,7 +319,7 @@ def test_observation_without_the_usage_counter_leaves_out_the_range() -> None:
 def test_priority_item_names_the_peak_since_restart() -> None:
     observations = perfmon.build_perfmon_observations([_sample_finding()], [])
     assert observations["summary"]["priority_items"] == [
-        "Paging_File_Total_Usage_Peak - Critical; peak since restart 13.2"
+        "Paging_File_Total_Usage_Peak - Fail; peak since restart 13.2"
     ]
 
 
@@ -347,9 +345,7 @@ def test_failing_peak_keeps_its_place_among_the_priority_items() -> None:
         memory,
     ]
     items = perfmon.build_perfmon_observations(findings, [])["summary"]["priority_items"]
-    assert items[0] == (
-        "Paging_File_Total_Usage_Peak - Critical; peak since restart 13.2"
-    )
+    assert items[0] == ("Paging_File_Total_Usage_Peak - Fail; peak since restart 13.2")
     assert len(items) == 3
 
 
@@ -395,7 +391,8 @@ def test_workbook_lists_the_failing_peak_with_no_breach_window(tmp_path) -> None
         assert "CaptureMinimum" not in header
         row = dict(zip(header, rows[1]))
         assert row["Counter"] == USAGE
-        assert row["Status"] == "Critical"
+        # The workbook prints the label the reader sees in the report.
+        assert row["Status"] == "Fail"
         assert row["PeakViolationWindow"] == (
             "Not applicable. The counter holds the peak since the last restart."
         )

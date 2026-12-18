@@ -58,7 +58,6 @@ def test_build_perfmon_observations_marks_standard_met() -> None:
             "WarningPercent": 0,
             "Samples": 100,
             "Threshold": "<= 1 per disk",
-            "Confidence": "High",
             "PeakViolationWindow": "No threshold breach detected",
         }
     ]
@@ -89,7 +88,6 @@ def test_build_perfmon_observations_uses_readable_summary_and_priority_items() -
             "WarningPercent": 0,
             "Samples": 100,
             "Threshold": "<= 20 ms",
-            "Confidence": "High",
             "PeakViolationWindow": "05/01/2026 10:00 - 05/01/2026 11:00",
         },
         {
@@ -103,7 +101,6 @@ def test_build_perfmon_observations_uses_readable_summary_and_priority_items() -
             "WarningPercent": 25,
             "Samples": 100,
             "Threshold": "<= 70%",
-            "Confidence": "High",
             "PeakViolationWindow": "No threshold breach detected",
         },
         {
@@ -117,7 +114,6 @@ def test_build_perfmon_observations_uses_readable_summary_and_priority_items() -
             "WarningPercent": 0,
             "Samples": 100,
             "Threshold": "<= 32",
-            "Confidence": "High",
             "PeakViolationWindow": "No threshold breach detected",
         },
     ]
@@ -131,16 +127,19 @@ def test_build_perfmon_observations_uses_readable_summary_and_priority_items() -
     summary = observations["summary"]
 
     assert "counter(s)" not in " ".join(summary["lines"])
-    # R1: one sentence from the non-zero parts, then the roll-up.
-    assert summary["lines"][0].startswith(
-        "Of the 3 counters reviewed, 1 did not meet the standard, 1 was Advisory "
-        "and 1 met it. The 3 counters roll up into the "
+    # The summary counts areas, as the scorecard does (12-17-2026). The four
+    # areas with no counter in this fixture could not be verified.
+    assert summary["lines"][0] == (
+        "Of the 7 scored areas, 1 failed, 1 is Advisory, 1 passed and 4 could "
+        "not be verified. Each area takes the status of its worst counter. "
+        "Storage Operations is context only and is not scored."
     )
     assert "NFR" not in summary["lines"][0]
     assert summary["lines"][-1] == "Highest-priority review items:"
+    # Priority items carry the status labels the reader sees elsewhere.
     assert summary["priority_items"] == [
-        "PhysicalDisk_Total_Avg_Disk_ms_Transfer - Critical; peak 75.2",
-        "Processor_Total_Processor_Time - Warning; peak 88.0",
+        "PhysicalDisk_Total_Avg_Disk_ms_Transfer - Fail; highest reading 75.2",
+        "Processor_Total_Processor_Time - Advisory; highest reading 88.0",
     ]
 
 
@@ -169,7 +168,6 @@ def test_observation_uses_short_threshold_text_for_memory() -> None:
                 "Paging File % Usage Peak should be <= 5%. "
                 "Physical memory of the analyzed system: 96 GB."
             ),
-            "Confidence": "High",
             "PeakViolationWindow": "07/01/2026 10:00 - 07/01/2026 11:00",
         }
     ]
@@ -343,17 +341,18 @@ def test_peak_is_rounded_once_at_display(monkeypatch, tmp_path: Path) -> None:
     section = observations["sections"]["CPU Privileged Time"]
     assert section["maximum"] == pytest.approx(32.949027)
 
-    assert "Peak: 32.9%." in section["observation"]
+    assert "The highest reading was 32.9%." in section["observation"]
     table = inject_perfmon_charts.build_perfmon_summary_table_xml(observations)
-    assert "peak 32.9," in table
+    assert "Highest reading 32.9%" in table
     mini_row = next(
         row
         for row in inject_perfmon_charts.perfmon_automated_finding_rows(observations)
         if row[0] == "PRF-INF-06"
     )
-    assert "Peak 32.9%." in mini_row[2]
+    # The Findings cell gives only the figures that set the status.
+    assert "Capture average 21.7%." in mini_row[2]
     priority = " ".join(observations["summary"]["priority_items"])
-    assert "Processor_Total_Privileged_Time - Critical; peak 32.9" in priority
+    assert "Processor_Total_Privileged_Time - Fail; highest reading 32.9" in priority
 
     footers: list[str] = []
     original_savefig = matplotlib.figure.Figure.savefig
@@ -961,8 +960,10 @@ def test_perfmon_observation_calls_out_affected_counters() -> None:
 
     assert "Affected Counters Requiring Review" in xml
     assert "Network_Interface_X710_Packets_Received_Discarded" in xml
-    assert "peak 6,102" in xml
-    assert "66 readings (1.39%) over the limit" in xml
+    # This section is in the form an older run wrote, with no total_added.
+    # The line then gives the figures the section holds.
+    assert "Highest reading 6,102." in xml
+    assert "66 readings over the limit." in xml
     assert "Network_Interface_X710_Packets_Outbound_Discarded" not in xml
 
 
@@ -996,7 +997,8 @@ def test_perfmon_scorecard_aggregation_uses_report_sections() -> None:
     assert list(rows) == list(inject_perfmon_charts.SECTION_COUNTER_MAP.keys())
     assert rows["Storage Queue Depth"]["FAIL"] == 1
     assert rows["Storage Latency"]["ADVISORY"] == 1
-    assert rows["Storage Operations"]["PASS"] == 1
+    # Storage Operations is context only and takes no place in the score.
+    assert sum(rows["Storage Operations"].values()) == 0
     assert rows["CPU Utilization"]["PASS"] == 1
     assert rows["Memory Health"]["CANNOT VERIFY"] == 1
     assert sum(rows["CPU Latency"].values()) == 0
@@ -1394,20 +1396,21 @@ def test_relationship_id_to_media_accepts_word_target_variants() -> None:
     }
 
 
-def test_perfmon_scorecard_score_and_rating() -> None:
+def test_perfmon_scorecard_score() -> None:
     counts = {"PASS": 2, "ADVISORY": 1, "FAIL": 1, "CANNOT VERIFY": 0}
 
     score = inject_perfmon_charts.perfmon_section_score(counts)
 
     assert score == 64
-    assert inject_perfmon_charts.perfmon_rating(score)[0] == "Needs Attention"
     assert (
         inject_perfmon_charts.perfmon_section_score(
             {"PASS": 0, "ADVISORY": 0, "FAIL": 0, "CANNOT VERIFY": 0}
         )
         is None
     )
-    assert inject_perfmon_charts.perfmon_rating(None)[0] == "Not Scored"
+    # The unused five-band rating was removed (12-17-2026). The report and the
+    # scorecard print three bands and nothing read the other two.
+    assert not hasattr(inject_perfmon_charts, "perfmon_rating")
 
 
 def test_perfmon_section_source_id_maps_counter_areas() -> None:
@@ -1473,20 +1476,18 @@ def test_perfmon_automated_findings_table_matches_scorecard_ids() -> None:
         (
             "PRF-INF-02",
             "Storage Latency",
-            "Fail. Average 2.05 ms against a limit of 1 ms. Peak 40.7 ms. 4 of 59 "
-            "readings were over the limit. See Storage Latency.",
+            "Fail. Capture average 2.05 ms. Limit 1 ms. See Storage Latency.",
         ),
         (
             "PRF-INF-04",
             "CPU Utilization",
-            "Advisory. Average 40.3% against the virtual machine range of 50% to 80%. "
-            "Peak 65.9%. 33 of 59 readings were under 50%. See CPU Utilization.",
+            "Advisory. Capture average 40.3%. Virtual machine range 50% to 80%. "
+            "See CPU Utilization.",
         ),
         (
             "PRF-INF-07",
             "Network Health",
-            "Fail. Average 0.50 added per sample. Peak 3.00. 6 of 59 readings showed an "
-            "increase. See Network Health.",
+            "Fail. Increase in 6 of 59 readings. See Network Health.",
         ),
         (
             "PRF-INF-09",
@@ -1503,7 +1504,7 @@ def test_perfmon_automated_findings_table_matches_scorecard_ids() -> None:
     assert "Review Context" in xml
     assert "PRF-INF-07" in xml
     assert "PRF-INF-09" in xml
-    assert "4 of 59 readings were over the limit" in xml
+    assert "Capture average 2.05 ms." in xml
     assert "CPU Privileged Time" not in xml
     assert (
         inject_perfmon_charts.build_perfmon_automated_findings_table_xml(
@@ -1665,22 +1666,31 @@ def test_append_perfmon_capture_section_adds_supplemental_content(
     assert doc_xml.index("Findings") < doc_xml.index("PRF-INF-04")
     assert doc_xml.index("PRF-INF-04") < doc_xml.rindex("CPU Utilization")
     evidence = doc_xml.index("CPU utilization exceeded the guide threshold.")
-    action = doc_xml.index("Ask the server team to identify which process used the most CPU")
+    action = doc_xml.index("Ask the server team which process used the most CPU")
     assert evidence < action < doc_xml.index("Next Section")
     assert "Repeat the PerfMon capture under a comparable workload" in doc_xml
     assert any("perfmon_supplemental_" in name for name in media_files)
 
     report = Document(output)
-    findings = next(table for table in report.tables if table.cell(0, 0).text == "Finding ID")
-    status, context, label, recommendation = findings.cell(1, 2).paragraphs
+    findings = next(
+        table for table in report.tables if table.cell(0, 0).text == "Finding ID"
+    )
+    # One paragraph per action (approved 12-17-2026).
+    status, context, label, *actions = findings.cell(1, 2).paragraphs
     assert status.text == "Fail."
     assert status.runs[0].bold
-    assert context.text == "CPU utilization exceeded the guide threshold. See CPU Utilization."
+    assert (
+        context.text
+        == "CPU utilization exceeded the guide threshold. See CPU Utilization."
+    )
     assert label.text == "Recommended action"
     assert label.runs[0].bold
     assert label.paragraph_format.keep_with_next
-    assert recommendation.text.startswith("Ask the server team to identify which process used the most CPU")
-
+    assert [action.text for action in actions] == [
+        "Ask the server team which process used the most CPU during the busy period.",
+        "Tune that process or stagger competing jobs.",
+        "If CPU is still saturated under expected load, review adding capacity.",
+    ]
 
 
 def test_append_perfmon_capture_section_marks_a_missing_server_name(
@@ -1800,17 +1810,17 @@ def test_unsupplied_memory_priority_item_names_the_reason() -> None:
     ]
 
 
-def test_cpu_latency_confidence_follows_its_fixed_threshold() -> None:
+def test_cpu_latency_threshold_is_fixed_and_adds_no_caveat() -> None:
     """P2, 12-11-2026: the CPU Latency limit is fixed at 4. A supplied
     processor count does not change it, so it adds no caveat."""
     findings = _supplied_cpu_and_unsupplied_memory_findings()
     observations = get_perfmon_charts.build_perfmon_observations(findings, [])
 
     queue = next(f for f in findings if f["Counter"] == "System_Processor_Queue_Length")
-    assert queue["Confidence"] == "High"
+    assert "Confidence" not in queue
     assert queue["ThresholdSource"] == "Fixed NFR threshold"
     text = observations["sections"]["CPU Latency"]["observation"]
-    assert "Confidence is" not in text
+    assert "onfidence" not in text
 
 
 def _disk_queue_observation(counter: str) -> tuple[dict, str]:
@@ -1839,18 +1849,17 @@ def _disk_queue_observation(counter: str) -> tuple[dict, str]:
     return findings[0], observations["sections"]["Storage Queue Depth"]["observation"]
 
 
-def test_total_disk_queue_keeps_the_supplied_value_caveat() -> None:
+def test_total_disk_queue_names_the_supplied_disk_count_as_its_source() -> None:
     """The _Total queue limit scales with the supplied disk count."""
     finding, text = _disk_queue_observation(
         "PhysicalDisk_Total_Current_Disk_Queue_Length"
     )
 
-    assert finding["Confidence"] == "Medium"
+    assert "Confidence" not in finding
     assert finding["ThresholdSource"] == "Disk context: Parameter Supplied"
-    assert (
-        "Confidence is medium because one or more hardware context values were "
-        "supplied or inferred and not detected from the capture."
-    ) in text
+    # Duncan, 12-17-2026: the report gives no confidence rating. The
+    # workbook's Environment sheet records where each hardware value came from.
+    assert "onfidence" not in text
     assert "inferred or not supplied" not in text
 
 
@@ -1858,9 +1867,9 @@ def test_per_disk_queue_has_no_caveat() -> None:
     """A per-disk queue limit is fixed at 1, whatever the disk count."""
     finding, text = _disk_queue_observation("PhysicalDisk_0_C_Current_Disk_Queue_Length")
 
-    assert finding["Confidence"] == "High"
+    assert "Confidence" not in finding
     assert finding["ThresholdSource"] == "Fixed threshold"
-    assert "Confidence is" not in text
+    assert "onfidence" not in text
 
 
 def test_hardware_context_reads_not_supplied_once() -> None:
@@ -2095,7 +2104,6 @@ def test_critical_observation_states_measured_counts_without_estimating_duration
         "WarningPercent": 0,
         "Samples": total,
         "Threshold": "<= 5%",
-        "Confidence": "High",
         "PeakViolationWindow": "06-14-2026 10:00 - 06-14-2026 11:00",
     }
     original = dict(finding)
@@ -2105,7 +2113,10 @@ def test_critical_observation_states_measured_counts_without_estimating_duration
         f"{over} of {total} readings ({get_perfmon_charts.fmt_number(percentage)}%) were over the limit."
         in text
     )
-    assert "Peak: 12.2%. Breach window: 06-14-2026 10:00 to 06-14-2026 11:00." in text
+    # The breach window sentence was dropped (12-17-2026). It ran from the
+    # first reading over the limit to the last, which read as one long breach.
+    assert "The highest reading was 12.2%." in text
+    assert "Breach window" not in text
     assert "most of the capture" not in text
     assert "The other" not in text
     assert finding == original
@@ -2118,7 +2129,6 @@ def _memory_health_observations(status: str = "Critical", peak: float = 13.25) -
         "Counter": "Paging_File_Total_Usage_Peak",
         "Category": "Memory",
         "Status": status,
-        "Confidence": "Medium",
         "Average": None,
         "Maximum": peak,
         "Violations": None,
@@ -2126,11 +2136,7 @@ def _memory_health_observations(status: str = "Critical", peak: float = 13.25) -
         "Warnings": None,
         "WarningPercent": None,
         "Samples": 60,
-        "Threshold": (
-            "Page file in use should be <= 5% of physical memory. Physical memory "
-            "of the analyzed system: 12 GB (the host the PerfMon capture is from, "
-            "which may differ from the root server)."
-        ),
+        "Threshold": ("<= 5% of physical memory. This server has 12\u00a0GB."),
         "ThresholdSource": "Memory context: Parameter Supplied",
         "SampleStart": "06-14-2026 20:17",
         "SampleEnd": "06-14-2026 21:16",
@@ -2145,15 +2151,18 @@ def test_memory_health_observed_cell_gives_the_peak_and_capture_range() -> None:
     xml = inject_perfmon_charts.build_perfmon_summary_table_xml(
         _memory_health_observations()
     )
-    assert "peak since restart 13.2, capture range 7.8 to 12.1, 60 readings" in xml
+    # One short line per figure, each with its unit (12-17-2026).
+    assert "Peak since restart 13.2%" in xml
+    assert "Capture range 7.8% to 12.1%" in xml
     assert "avg " not in xml
+    assert "Capture average" not in xml
     assert "readings over" not in xml
 
 
 def test_memory_health_counter_line_gives_only_the_peak() -> None:
     section = _memory_health_observations()["sections"]["Memory Health"]
     xml = inject_perfmon_charts.observation_paragraph_xml(section)
-    assert "Paging_File_Total_Usage_Peak: peak since restart 13.2." in xml
+    assert "Paging_File_Total_Usage_Peak. Peak since restart 13.2%." in xml
     assert "average" not in xml
     assert "over the limit" not in xml
 
@@ -2247,7 +2256,6 @@ def test_cannot_verify_memory_tile_is_not_called_a_peak(
 def test_score_note_says_memory_health_uses_the_peak() -> None:
     xml = inject_perfmon_charts.perfmon_score_method_note_xml()
     assert (
-        "Each area section gives the peak and the number of readings over the "
-        "limit. Memory Health uses the page file peak since the server last "
-        "started. The NFR guide names this counter."
+        "Memory Health uses the page file peak since the server last started. "
+        "The NFR guide names this counter."
     ) in xml

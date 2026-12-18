@@ -188,9 +188,8 @@ def perfmon_score_method_note_xml() -> str:
         [
             score_note_heading_xml("How This Score Is Calculated"),
             text_paragraph_xml(
-                "The PerfMon Infrastructure Score is based on how each monitored "
-                "counter area compares to its applicable threshold during the "
-                "capture window:"
+                "The PerfMon Infrastructure Score is based on how each scored "
+                "area compares with its limit during the capture:"
             ),
             text_paragraph_xml(
                 "Pass: 100 points | Advisory: 55 points | Cannot Verify: 25 points | Fail: 0 points"
@@ -199,12 +198,26 @@ def perfmon_score_method_note_xml() -> str:
                 "Formula: Pass% x 100 + Advisory% x 55 + Cannot Verify% x 25 + Fail% x 0",
                 bold_prefix="Formula:",
             ),
+            # Approved wording, 12-17-2026. The two-number rule replaced the
+            # capture average rule.
             text_paragraph_xml(
-                "Each area takes the status of its worst counter, judged on that "
-                "counter's average. A few high readings can raise an average over "
-                "the limit. Each area section gives the peak and the number of "
-                "readings over the limit. Memory Health uses the page file peak "
-                "since the server last started. The NFR guide names this counter."
+                "Each area takes the status of its worst counter. A counter "
+                "passes when its busiest hour averages within the limit. It is "
+                "Advisory when only the busiest hour is over the limit. It fails "
+                "when the average across the whole capture is also over the limit."
+            ),
+            text_paragraph_xml(
+                "Network Health is Advisory when any packet error or discard is "
+                "recorded. It fails when more than 5% of readings show an "
+                "increase. The guide gives no number, so the 5% is this "
+                "assessment's own value."
+            ),
+            text_paragraph_xml(
+                "Memory Health uses the page file peak since the server last "
+                "started. The NFR guide names this counter."
+            ),
+            text_paragraph_xml(
+                "Storage Operations is shown for context and is not scored."
             ),
             text_paragraph_xml(
                 "Score ranges: 90 to 100 is Healthy, 70 to 89 is Needs Attention and "
@@ -234,6 +247,7 @@ def status_icon(status: str) -> str:
         "Warning": "!",
         "Critical": "✗",
         "Not Available": "?",
+        NOT_SCORED: "•",
     }.get(status, "?")
 
 
@@ -244,6 +258,7 @@ def status_color(status: str) -> str:
         "Warning": "B45309",
         "Critical": "C2410C",
         "Not Available": "595959",
+        NOT_SCORED: "595959",
     }.get(status, "595959")
 
 
@@ -254,7 +269,46 @@ def status_label(status: str) -> str:
         "Warning": "Advisory",
         "Critical": "Fail",
         "Not Available": "Cannot Verify",
+        NOT_SCORED: "Not scored",
     }.get(status, status or "Unknown")
+
+
+# An area shown for context and left out of the score (approved 12-17-2026).
+NOT_SCORED = "Not Scored"
+UNSCORED_AREAS = frozenset({"Storage Operations"})
+
+
+def is_scored(section_data: dict) -> bool:
+    """False for a context area. A sidecar written before 12-17-2026 has no
+    "scored" field, so the area name decides for it."""
+    name = re.sub(r"\s+", " ", str(section_data.get("section", ""))).strip()
+    return bool(section_data.get("scored", True)) and name not in UNSCORED_AREAS
+
+
+def shown_status(section_data: dict) -> str:
+    """The status to print. A context area is Not scored whatever it holds."""
+    if not is_scored(section_data):
+        return NOT_SCORED
+    return str(section_data.get("status", "Not Available"))
+
+
+def counter_label(item: dict) -> str:
+    """A counter as PerfMon names it, when the sidecar holds that form."""
+    return str(
+        item.get("display_name")
+        or item.get("worst_counter_display")
+        or item.get("counter")
+        or "Unnamed counter"
+    )
+
+
+def readings_over_text(violations, samples) -> str:
+    """ "4 of 1,440 readings over", or the count alone with no total."""
+    count = int(violations or 0)
+    total = int(samples or 0)
+    return (
+        f"{count:,} of {total:,} readings over" if total else f"{count:,} readings over"
+    )
 
 
 def status_paragraph_xml(status: str, label: str, text: str) -> str:
@@ -286,38 +340,64 @@ def observation_paragraph_xml(section: dict, review_level: int = 4) -> str:
     ``review_level`` is the heading level for Affected Counters Requiring Review,
     one below the area heading it belongs to.
     """
-    status = section.get("status", "Not Available")
+    status = shown_status(section)
     observation = section.get("observation", "").strip()
     xml = status_paragraph_xml(status, "Observation", observation)
-    review_items = [
-        item
-        for item in section.get("counters_detail", [])
-        if item.get("status", "Not Available") not in {"OK", ""}
-    ]
+    # One line per distinct series. On a 1-disk host the _Total and the disk
+    # instance hold the same readings and would print the same line twice.
+    review_items = []
+    seen_series: set[str] = set()
+    for item in section.get("counters_detail", []):
+        if item.get("status", "Not Available") in {"OK", "", NOT_SCORED}:
+            continue
+        digest = str(item.get("series_digest") or "")
+        if digest and digest in seen_series:
+            continue
+        seen_series.add(digest)
+        review_items.append(item)
     if review_items:
         xml += heading_paragraph_xml(
             "Affected Counters Requiring Review", level=review_level
         )
+        # Every counter in an area shares the area's unit.
+        unit = str(section.get("unit", ""))
         for item in review_items:
             item_status = item.get("status", "Not Available")
+            # Short sentences, one figure each (Duncan, 12-17-2026).
             details = []
             if item.get("peak_since_restart") and item.get("maximum") is not None:
                 # Memory Health: the peak since restart is the only figure.
-                details.append(f"peak since restart {page_file_percent(item['maximum'])}")
+                details.append(
+                    f"Peak since restart {page_file_percent(item['maximum'])}%."
+                )
+            elif item.get("total_added") is not None:
+                # A packet counter. The count of readings that rose is the fact.
+                details.append(
+                    f"It rose in {int(item.get('violations') or 0):,} of "
+                    f"{int(item.get('samples') or 0):,} readings."
+                )
             else:
+                if item.get("busiest_hour_average") is not None:
+                    details.append(
+                        "Busiest hour "
+                        f"{format_report_number(item['busiest_hour_average'])}{unit}."
+                    )
                 if item.get("average") is not None:
-                    details.append(f"average {format_report_number(item['average'])}")
+                    details.append(
+                        f"Capture average {format_report_number(item['average'])}{unit}."
+                    )
                 if item.get("maximum") is not None:
-                    details.append(f"peak {format_report_number(item['maximum'])}")
+                    details.append(
+                        f"Highest reading {format_report_number(item['maximum'])}{unit}."
+                    )
                 if item.get("violations"):
-                    violation_percent = item.get("violation_percent")
-                    violation_text = f"{item['violations']} readings"
-                    if violation_percent is not None:
-                        violation_text += f" ({format_report_number(violation_percent)}%)"
-                    details.append(f"{violation_text} over the limit")
-            name = item.get("counter", "Unnamed counter")
+                    details.append(
+                        readings_over_text(item["violations"], item.get("samples"))
+                        + " the limit."
+                    )
+            name = counter_label(item)
             if details:
-                line = f"{name}: {', '.join(details)}."
+                line = f"{name}. {' '.join(details)}"
             elif item.get("not_scored_reason"):
                 line = (
                     f"{name}. It was not compared with the limit because "
@@ -345,6 +425,23 @@ def table_cell_xml(
         f"<w:rPr>{bold_xml}{color_xml}</w:rPr>"
         f"<w:t>{xml_text_escape(text)}</w:t>"
         "</w:r></w:p>"
+        "</w:tc>"
+    )
+
+
+def table_lines_cell_xml(lines: list[str], width: int) -> str:
+    """A summary table cell with one short line per figure.
+
+    The lines share one paragraph and are split by line breaks. That keeps
+    the row compact and lets the reader scan the figures down the cell.
+    """
+    runs = "<w:r><w:br/></w:r>".join(
+        f"<w:r><w:t>{xml_text_escape(line)}</w:t></w:r>" for line in lines
+    )
+    return (
+        "<w:tc>"
+        f'<w:tcPr><w:tcW w:w="{width}" w:type="dxa"/></w:tcPr>'
+        f"<w:p>{runs}</w:p>"
         "</w:tc>"
     )
 
@@ -395,7 +492,9 @@ def build_perfmon_summary_table_xml(observations: dict) -> str:
     if not sections:
         return ""
 
-    widths = [2200, 1550, 3150, 2900, 1000]
+    # Observed holds one figure per line. It is wide enough that a line such
+    # as "Capture average 0.69 ms" stays whole on the narrower mini report page.
+    widths = [1900, 1550, 2750, 3600, 1000]
     # Use the project's custom named table style defined in the report
     # template's styles.xml. Same style every other injector adopts so
     # all tables look consistent without per-cell shading overrides.
@@ -408,7 +507,7 @@ def build_perfmon_summary_table_xml(observations: dict) -> str:
         + "".join(f'<w:gridCol w:w="{width}"/>' for width in widths)
         + "</w:tblGrid>"
     )
-    headers = ["Area", "Status", "Standard / Basis", "Observed", "Points"]
+    headers = ["Area", "Status", "Limit", "Observed", "Points"]
     xml += (
         "<w:tr>"
         + "".join(
@@ -422,37 +521,56 @@ def build_perfmon_summary_table_xml(observations: dict) -> str:
         item = sections.get(section)
         if not item:
             continue
-        status = item.get("status", "Unknown")
-        observed_parts = []
-        if item.get("peak_since_restart") and item.get("maximum") is not None:
+        status = shown_status(item)
+        # One short line per figure (Duncan, 12-17-2026: easy to read, no
+        # comma chains). How often a reading was over the limit is in the
+        # area section, so the table keeps to the figures that set the status.
+        observed_lines = []
+        samples = int(item.get("samples") or 0)
+        unit = str(item.get("unit", ""))
+        if item.get("per_sample"):
+            # Network Health. The count of readings that rose is the fact.
+            rose = int(item.get("violations") or 0)
+            if rose:
+                observed_lines.append(f"Increase in {rose:,} of {samples:,} readings")
+            elif samples:
+                observed_lines.append(f"No increase in {samples:,} readings")
+        elif item.get("peak_since_restart") and item.get("maximum") is not None:
             # Memory Health is judged on the peak. The range is context only.
-            observed_parts.append(
-                f"peak since restart {page_file_percent(item['maximum'])}"
+            observed_lines.append(
+                f"Peak since restart {page_file_percent(item['maximum'])}%"
             )
             if item.get("capture_minimum") is not None:
-                observed_parts.append(
-                    f"capture range {page_file_percent(item['capture_minimum'])} "
-                    f"to {page_file_percent(item['capture_maximum'])}"
+                observed_lines.append(
+                    f"Capture range {page_file_percent(item['capture_minimum'])}% "
+                    f"to {page_file_percent(item['capture_maximum'])}%"
                 )
         else:
-            if item.get("average") is not None:
-                observed_parts.append(f"avg {format_report_number(item['average'])}")
-            if item.get("maximum") is not None:
-                observed_parts.append(f"peak {format_report_number(item['maximum'])}")
-            if item.get("violations"):
-                observed_parts.append(f"{item['violations']} readings over")
-            if item.get("warnings") and item.get("range_floor"):
-                observed_parts.append(
-                    f"{item['warnings']} readings under {item['range_floor']}%"
+            # Approved 12-17-2026: the busiest hour, then the capture average.
+            if item.get("busiest_hour_average") is not None:
+                observed_lines.append(
+                    "Busiest hour "
+                    f"{format_report_number(item['busiest_hour_average'])}{unit}"
                 )
-        if item.get("samples"):
-            observed_parts.append(f"{item['samples']} readings")
-        observed = ", ".join(observed_parts) or (
-            "Not evaluated" if status == "Not Available" else "Reviewed"
-        )
+            if item.get("average") is not None:
+                observed_lines.append(
+                    f"Capture average {format_report_number(item['average'])}{unit}"
+                )
+            if item.get("maximum") is not None:
+                observed_lines.append(
+                    f"Highest reading {format_report_number(item['maximum'])}{unit}"
+                )
+        if not observed_lines:
+            observed_lines.append(
+                "Not evaluated" if status == "Not Available" else "Reviewed"
+            )
         points = perfmon_section_score(
             aggregate_perfmon_scorecard(observations).get(section, {})
         )
+        if status == NOT_SCORED:
+            points_text = "Not scored"
+        else:
+            points_text = str(points) if points is not None else "Not assessed"
         xml += (
             "<w:tr>"
             + table_cell_xml(section, widths[0])
@@ -465,10 +583,8 @@ def build_perfmon_summary_table_xml(observations: dict) -> str:
             + table_cell_xml(
                 report_standard(str(item.get("threshold", "See NFR standard"))), widths[2]
             )
-            + table_cell_xml(observed, widths[3])
-            + table_cell_xml(
-                str(points) if points is not None else "Not assessed", widths[4]
-            )
+            + table_lines_cell_xml(observed_lines, widths[3])
+            + table_cell_xml(points_text, widths[4])
             + "</w:tr>"
         )
 
@@ -1118,6 +1234,9 @@ def aggregate_perfmon_scorecard(
         normalized_name = re.sub(r"\s+", " ", str(section_name or "")).strip()
         if normalized_name not in rows:
             continue
+        # A context area has no pass or fail, so it adds nothing to the score.
+        if normalized_name in UNSCORED_AREAS or not section_data.get("scored", True):
+            continue
         status = perfmon_status_bucket(section_data.get("status", "Not Available"))
         rows[normalized_name][status] += 1
     return rows
@@ -1132,21 +1251,6 @@ def perfmon_section_score(counts: dict[str, int]) -> int | None:
         counts.get(status, 0) * weight for status, weight in PERFMON_SCORE_WEIGHTS.items()
     )
     return round(weighted / total * 100)
-
-
-def perfmon_rating(score: int | None) -> tuple[str, str]:
-    """Return the display rating and color for a PerfMon score."""
-    if score is None:
-        return "Not Scored", CHART_CANNOT
-    if score >= 90:
-        return "Healthy", CHART_PASS
-    if score >= 75:
-        return "Stable", CHART_PASS
-    if score >= 60:
-        return "Needs Attention", CHART_ADVISORY
-    if score >= 40:
-        return "At Risk", CHART_FAIL
-    return "Critical", CHART_FAIL
 
 
 def perfmon_overall_score(perfmon_counts: dict[str, dict[str, int]]) -> int | None:
@@ -1192,7 +1296,6 @@ def perfmon_finding_context(section_data: dict) -> str:
     average = _perfmon_finding_number(section_data.get("average"))
     maximum = _perfmon_finding_number(section_data.get("maximum"))
     violations = int(section_data.get("violations", 0) or 0)
-    warnings = int(section_data.get("warnings", 0) or 0)
     samples = int(section_data.get("samples", 0) or 0)
     see = f" See {section}." if section else ""
 
@@ -1223,38 +1326,34 @@ def perfmon_finding_context(section_data: dict) -> str:
             sentences.append(f"The limit is {limit_number}%.")
         return f"{label}. {' '.join(sentences)}{see}"
 
+    # Approved layout, 12-17-2026. The cell gives the numbers that set the
+    # status and nothing else. The area section holds the full reading.
     if section_data.get("per_sample"):
         sentences = []
-        if average:
-            sentences.append(f"Average {average} added per sample.")
-        if maximum:
-            sentences.append(f"Peak {maximum}.")
         if violations and samples:
-            sentences.append(
-                f"{violations:,} of {samples:,} readings showed an increase."
-            )
+            sentences.append(f"Increase in {violations:,} of {samples:,} readings.")
+        added = section_data.get("total_added")
+        if added:
+            packets = "packet" if float(added) == 1 else "packets"
+            sentences.append(f"{float(added):,.0f} {packets} added.")
         return f"{label}. {' '.join(sentences)}{see}"
 
     sentences = []
+    busiest = _perfmon_finding_number(section_data.get("busiest_hour_average"))
+    if busiest:
+        when = str(section_data.get("busiest_hour_text") or "").strip()
+        # The time shows on an Advisory, where the hour is the whole finding.
+        timed = f", {when}" if when and status == "Warning" else ""
+        sentences.append(f"Busiest hour {busiest}{unit}{timed}.")
     if average:
+        sentences.append(f"Capture average {average}{unit}.")
+    if limit.startswith("a limit of "):
+        sentences.append(f"Limit {limit.removeprefix('a limit of ')}.")
+    elif limit.startswith("the virtual machine range of "):
         sentences.append(
-            f"Average {average}{unit}" + (f" against {limit}" if limit else "") + "."
+            "Virtual machine range "
+            f"{limit.removeprefix('the virtual machine range of ')}."
         )
-    if maximum:
-        sentences.append(f"Peak {maximum}{unit}.")
-    if status == "Critical" and violations:
-        if samples:
-            sentences.append(
-                f"{violations:,} of {samples:,} readings were over the limit."
-            )
-        else:
-            sentences.append(f"{violations:,} readings were over the limit.")
-    floor = str(section_data.get("range_floor", "")).strip()
-    if status == "Warning" and warnings and floor:
-        if samples:
-            sentences.append(f"{warnings:,} of {samples:,} readings were under {floor}%.")
-        else:
-            sentences.append(f"{warnings:,} readings were under {floor}%.")
     if sentences:
         return f"{label}. {' '.join(sentences)}{see}"
 
@@ -1271,6 +1370,8 @@ def perfmon_automated_finding_rows(observations: dict) -> list[tuple[str, str, s
         section_name = re.sub(r"\s+", " ", str(section_data.get("section", ""))).strip()
         status = str(section_data.get("status", "")).strip()
         if not section_name or status.lower() in ("ok", "pass", "passed", "healthy"):
+            continue
+        if not is_scored(section_data):
             continue
         source_id = perfmon_section_source_id(section_name)
         if source_id and source_id not in findings:
@@ -1410,19 +1511,28 @@ def render_perfmon_scorecard(observations: dict, output_path: Path) -> Path | No
     # section name is short ("Storage Queue Depth"), versus the raw per-disk
     # counter names that ran the panel off the page; per-disk detail charts are
     # still inserted separately. Section-level average/threshold/status drive the
-    # value/marker/pill (average, not peak -- a transient spike must not fail an
-    # otherwise-healthy counter; 2026-07-02 per user).
+    # value/marker/pill (busiest-hour average under the two-number rule,
+    # 12-17-2026 per Duncan).
     counters = []
     findings_summary = {"critical": 0, "warning": 0, "cannotVerify": 0}
     finding_ids: list[str] = []
-    # Areas whose tile shows the peak since restart, not a capture average.
+    # Areas whose tile does not show a busiest-hour average. The subtitle names them.
     peak_areas: list[str] = []
+    scored_count = 0
+    # True when a tile shows a busiest-hour average. A capture of one hour or
+    # less has none, so its tiles show the capture average.
+    busiest_basis = False
     for section_data in observations.get("sections", {}).values():
         name = re.sub(r"\s+", " ", str(section_data.get("section", ""))).strip()
         if not name:
             continue
         status = str(section_data.get("status", "")).strip().lower()
-        if status in ("ok", "pass", "passed", "healthy"):
+        scored = is_scored(section_data)
+        scored_count += 1 if scored else 0
+        if not scored:
+            # Context only. Neutral tile, no finding, not in the score.
+            res = "context"
+        elif status in ("ok", "pass", "passed", "healthy"):
             res = "pass"
         elif status in ("warning", "warn", "advisory", "needs attention"):
             res = "warn"
@@ -1430,7 +1540,7 @@ def render_perfmon_scorecard(observations: dict, output_path: Path) -> Path | No
             res = "cannot"
         else:
             res = "fail"
-        if res != "pass":
+        if res not in ("pass", "context"):
             if res == "warn":
                 findings_summary["warning"] += 1
             elif res == "cannot":
@@ -1442,6 +1552,8 @@ def render_perfmon_scorecard(observations: dict, output_path: Path) -> Path | No
                 finding_ids.append(source_id)
         thr = section_data.get("threshold", "")
         avg_raw = section_data.get("average")
+        # The caption gives the capture average beside a busiest-hour value.
+        capture_note = ""
         if (
             res != "cannot"
             and section_data.get("peak_since_restart")
@@ -1450,8 +1562,30 @@ def render_perfmon_scorecard(observations: dict, output_path: Path) -> Path | No
             # Memory Health is judged on the peak since restart.
             avg_raw = section_data.get("maximum")
             peak_areas.append(name)
+        elif section_data.get("per_sample") and res != "cannot":
+            # Network Health shows the packets its worst counter added. That
+            # is the number "should approach zero" speaks to. An older run
+            # holds no total, so it shows how many readings rose.
+            added = section_data.get("total_added")
+            avg_raw = int(
+                float(added) if added is not None else section_data.get("violations") or 0
+            )
+            # Named in the subtitle with the other tile that is not an average.
+            peak_areas.append(name)
+        elif section_data.get("busiest_hour_average") is not None:
+            # A context tile shows the same basis as the scored tiles. Its
+            # caption already says it is not scored, so it takes no note.
+            if scored and section_data.get("average") is not None:
+                capture_note = (
+                    "Capture average "
+                    f"{fmt_value(section_data['average'])}{unit_for(thr)}."
+                )
+            avg_raw = section_data.get("busiest_hour_average")
+            busiest_basis = True
         if res == "cannot" and avg_raw is None:
             avg_display = "Cannot verify" if name == "Memory Health" else "No data"
+        elif section_data.get("per_sample"):
+            avg_display = f"{int(avg_raw or 0):,}"
         else:
             avg_display = fmt_value(avg_raw) + unit_for(thr)
         counters.append(
@@ -1461,6 +1595,7 @@ def render_perfmon_scorecard(observations: dict, output_path: Path) -> Path | No
                 short_threshold(thr, name),
                 res,
                 fill_for(avg_raw, thr, res),
+                capture_note,
             ]
         )
 
@@ -1473,7 +1608,8 @@ def render_perfmon_scorecard(observations: dict, output_path: Path) -> Path | No
 
     data = {
         "title": "PerfMon Infrastructure Analysis",
-        "sub": f"{len(counters)} checks vs. thresholds · value = average · bar vs. limit marker",
+        "scoredCount": scored_count,
+        "valueBasis": "busiest" if busiest_basis else "capture",
         "score": score,
         "scoreColor": score_color,
         "status": {"cls": cls, "label": label},

@@ -5,7 +5,12 @@
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
 """PerfMon wording from Design's 10-20 change list, Section 6, in the forms
-approved in PerfMon_FillDB_Prose_Variants_2026-10-20.md."""
+approved in PerfMon_FillDB_Prose_Variants_2026-10-20.md.
+
+The observation sentences were reworded on 12-17-2026 for the two-number
+rule. Each sentence now carries one figure. The fixtures here hold 59 or 60
+readings, so each is a capture of one hour or less and is judged as one period.
+"""
 
 from __future__ import annotations
 
@@ -24,7 +29,6 @@ def _finding(counter: str, status: str, threshold: str, **values) -> dict:
         "WarningPercent": 0,
         "Samples": 59,
         "Threshold": threshold,
-        "Confidence": "High",
         "PeakViolationWindow": "No threshold breach detected",
     }
     finding.update(values)
@@ -46,12 +50,14 @@ def test_o3_virtual_machine_cpu_under_the_floor() -> None:
             Maximum=65.9,
             Warnings=33,
             WarningPercent=55.9,
+            AdvisoryReason="under_floor",
         ),
     )
     assert text == (
-        "The worst counter averaged 40.3%, under the 50% floor of the 50% to 80% "
-        "range the guide gives for a virtual machine, so this area is Advisory. It "
-        "peaked at 65.9%. 33 of 59 readings (55.9%) were under 50%."
+        "This area is Advisory. Processor_Total_Processor_Time averaged 40.3% "
+        "across the capture. The guide gives a range of 50% to 80% for a virtual "
+        "machine. The capture is one hour or less, so it is judged as one period. "
+        "The highest reading was 65.9%."
     )
 
 
@@ -69,9 +75,10 @@ def test_o4_pass_with_readings_over() -> None:
         ),
     )
     assert text == (
-        "The standard was met for this capture window. The worst counter averaged "
-        "0.35 against a limit of 1 across 60 readings, with a peak of 4.00. 4 "
-        "readings were briefly over the limit, but the average stayed within it."
+        "The standard was met. PhysicalDisk_Total_Current_Disk_Queue_Length "
+        "averaged 0.35 across the capture. The limit is 1. The capture is one hour "
+        "or less, so it is judged as one period. 4 of 60 readings were over the "
+        "limit. The highest reading was 4.00."
     )
 
 
@@ -83,8 +90,9 @@ def test_o5_pass() -> None:
         ),
     )
     assert text == (
-        "The standard was met for this capture window. The worst counter averaged "
-        "40.3% against a limit of 80% across 59 readings, with a peak of 65.9%."
+        "The standard was met. Processor_Total_Processor_Time averaged 40.3% "
+        "across the capture. The limit is 80%. The capture is one hour or less, so "
+        "it is judged as one period. The highest reading was 65.9%."
     )
 
 
@@ -96,12 +104,39 @@ def test_o6_and_o7_network() -> None:
     )
     failed = _observation(
         "Network Health",
-        _finding(counter, "Critical", note, Average=0.5, Maximum=3, Violations=6),
+        _finding(
+            counter,
+            "Critical",
+            note,
+            Average=0.5,
+            Maximum=3,
+            Violations=6,
+            ViolationPercent=10.2,
+            TotalAdded=30,
+        ),
     )
     assert failed == (
-        "The standard was not met for this capture window. Packet errors or "
-        "discards were added between samples. The worst counter added 0.50 per "
-        "sample on average and peaked at 3.00. 6 of 59 readings showed an increase."
+        "The standard was not met. Network_Interface_Packets_Received_Errors rose "
+        "in 6 of 59 readings (10.2%) and added 30 packets in total. The area fails "
+        "when more than 5% of readings show an increase."
+    )
+    isolated = _observation(
+        "Network Health",
+        _finding(
+            counter,
+            "Warning",
+            note,
+            Maximum=1,
+            Violations=1,
+            ViolationPercent=1.7,
+            TotalAdded=1,
+            AdvisoryReason="packet_isolated",
+        ),
+    )
+    assert isolated == (
+        "This area is Advisory. Network_Interface_Packets_Received_Errors rose in "
+        "1 of 59 readings and added 1 packet in total. The guide says these "
+        "counters should approach zero."
     )
 
 
@@ -118,8 +153,10 @@ def test_o8_storage_operations() -> None:
         ),
     )
     assert text == (
-        "Context counter with no pass/fail limit. It is scored as Pass. The 5,000 transfers/sec guide value is for reference only. "
-        "The highest reading was 1,924 and the average was 478 across 59 readings."
+        "Context only. This area is not scored. The guide's 5,000 transfers per "
+        "second describes what the storage should support. It is not a limit on "
+        "these readings. The highest reading was 1,924 and the average was 478 "
+        "across 59 readings."
     )
 
 
@@ -128,14 +165,22 @@ def test_review_summary_forms() -> None:
     advisory = _finding(
         "Processor_Total_Processor_Time", "Warning", "50-80% (VM)", Average=40, Warnings=3
     )
+    # The summary counts areas, as the scorecard does (12-17-2026). Both
+    # fixtures hold CPU Utilization only, so the other six scored areas could
+    # not be verified.
+    tail = (
+        " Each area takes the status of its worst counter. Storage Operations is "
+        "context only and is not scored."
+    )
     all_met = charts.build_perfmon_observations([ok, ok], [])["summary"]["lines"][0]
-    assert all_met.startswith("All 2 counters reviewed met the standard. The 2 counters ")
+    assert all_met == (
+        "Of the 7 scored areas, 1 passed and 6 could not be verified." + tail
+    )
     some_advisory = charts.build_perfmon_observations([advisory, ok], [])["summary"][
         "lines"
     ][0]
-    assert some_advisory.startswith(
-        "Of the 2 counters reviewed, none failed the standard, 1 was Advisory and 1 "
-        "met it. The 2 counters roll up into the "
+    assert some_advisory == (
+        "Of the 7 scored areas, 1 is Advisory and 6 could not be verified." + tail
     )
 
 

@@ -19,7 +19,6 @@ def _finding(violations: int, samples: int = 59) -> dict:
         "Violations": violations,
         "ViolationPercent": round(violations / samples * 100, 2),
         "PeakViolationWindow": "20:34:40 to 20:40:40",
-        "Confidence": "High",
     }
 
 
@@ -30,7 +29,10 @@ def test_few_readings_are_reported_as_an_exact_count() -> None:
 
     assert "sustained" not in text
     assert "4 of 59 readings (6.78%) were over the limit" in text
-    assert "Peak: 40.7 ms. Breach window: 20:34:40 to 20:40:40." in text
+    # The breach window sentence was dropped (12-17-2026). It ran from the
+    # first reading over the limit to the last, which read as one long breach.
+    assert "The highest reading was 40.7 ms." in text
+    assert "Breach window" not in text
     assert "The other" not in text
     assert " -- " not in text
 
@@ -42,7 +44,7 @@ def test_most_readings_over_are_reported_as_an_exact_count() -> None:
 
     assert "54 of 59 readings (91.5%) were over the limit." in text
     assert "most of the capture" not in text
-    assert "Peak: 40.7%." in text
+    assert "The highest reading was 40.7%." in text
 
 
 def test_every_reading_over_is_reported_as_an_exact_count() -> None:

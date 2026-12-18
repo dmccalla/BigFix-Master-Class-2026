@@ -77,8 +77,7 @@ _PAGE_FILE = "Page file in use should be 5% or less of physical memory. "
             12,
             1,
             False,
-            _PAGE_FILE + "Physical memory of the analyzed system: 12 GB (the host "
-            "the PerfMon capture is from, which may differ from the root server).",
+            "5% or less of physical memory. This server has 12\u00a0GB.",
         ),
         (
             "Paging_File_Total_Usage_Peak",

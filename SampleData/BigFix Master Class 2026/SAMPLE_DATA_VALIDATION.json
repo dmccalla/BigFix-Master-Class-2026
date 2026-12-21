@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
-  "validated_on": "2026-11-02",
+  "validated_on": "2026-12-11",
   "dataset": "shared-demo-2026-11-02",
   "provenance": "Complete shared demonstration assessment. See DEMO_SNAPSHOT.json and Originals for sources and transformations. Not a live collection.",
   "hash_policy": "UTF-8 text uses LF-normalized line endings; binary files use raw bytes.",
-  "report_code_commit": "4de94e28",
+  "report_code_commit": "8185b2c",
   "reports_built": [
-    "Main full report: all 15 assessment modules, with generated scorecard",
-    "TA: Client Performance, FillDB and PerfMon, automatic and manual discovery",
-    "MC: Client Performance, FillDB and PerfMon, automatic and manual discovery"
+    "Main full report: all 15 assessment modules, with generated scorecard (2026-12-11)",
+    "TA: Client Performance, FillDB and PerfMon, automatic and manual discovery (2026-11-02, not rerun)",
+    "MC: Client Performance, FillDB and PerfMon, automatic and manual discovery (2026-11-02, not rerun)"
   ],
   "checks": {
-    "shared_input_fingerprints": "passed: all 99 files agree across all three active demos",
-    "folder_auto_discovery": "passed in all three workbenches",
+    "shared_input_fingerprints": "passed: all 98 files agree across all three active demos",
+    "folder_auto_discovery": "passed in the main workbench: data found for 15 of 15 modules. TA and MC last checked 2026-11-02",
     "loop_source_rows": 2537,
     "usable_loop_rows": 2477,
     "loop_not_reported": 60,
@@ -20,21 +20,21 @@
     "active_property_intervals": 244,
     "loop_csv_xml_parity": "passed",
     "udp_csv_xml_parity": "passed",
-    "client_settings_xml_log_parity": "passed after tuple-wrapper repair with unchanged answer values",
+    "client_settings_xml_log_parity": "passed",
     "top10_entries": 10,
     "main_full_report_build": "passed",
-    "ta_sample_module_builds": "7 passed; both Client Performance input modes repeated after tuple repair",
-    "mc_sample_module_builds": "7 passed; both Client Performance input modes repeated after tuple repair",
+    "ta_sample_module_builds": "not rerun on 2026-12-11; 7 passed on 2026-11-02",
+    "mc_sample_module_builds": "not rerun on 2026-12-11; 7 passed on 2026-11-02",
     "main_supporting_data_rows": {
       "UDP Issues by Relay": 24,
       "UDP Issues by Subnet": 24,
       "Command Polling by Relay": 25,
       "Command Polling by Subnet": 25
     },
-    "sample_workbook_references": "4 verified in each Client Performance report; complete lists present",
-    "main_regression_tests": "537 passed, 2 optional tests skipped",
+    "sample_workbook_references": "4 verified in the main report; each names its Supporting Data worksheet and the workbook holds the complete list",
+    "main_regression_tests": "4290 passed, 21 optional tests skipped",
     "validation_scope": "Generation and data consistency. Consultant review and release acceptance are separate. Existing delivery-test failures and RSD-20 readiness contradiction are recorded in the main repository Docs/Records/Supporting_Data_Verification_2026-11-02.md.",
-    "main_report_previews": "All four final report previews match the module report after the reference-heading fix"
+    "main_report_previews": "All four report previews show 10 rows and match the first rows of their Supporting Data worksheets"
   },
   "collector_sources": [
     {
@@ -809,10 +809,10 @@
     ],
     "missing_paths": "Retained as Not collected; do not infer installation drives."
   },
-  "report_source_state": "Application commits listed above, with the shared-demo input update and main Reference Data heading-matching fix in the working copies.",
+  "report_source_state": "Main commit 8185b2c with documentation commit 9f22f1e applied. The documentation commit does not change report code or sample inputs.",
   "demo_snapshot": "DEMO_SNAPSHOT.json",
   "report_code_commits": {
-    "main": "4de94e28",
+    "main": "8185b2c",
     "ta": "d8f45d7",
     "mc": "bc512af"
   },

@@ -5,6 +5,17 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- FillDB Performance logging cleanup now returns every setting to its state
+  before the collection. The enable task saves each value it changes, once.
+  Cleanup restores each saved value and removes a value that did not exist
+  before. The saved settings use the same names as the BigFix Platform
+  Health Check, for example `__FillDB_Perf_Logs_Path_Original`. Logging
+  enabled with an earlier version of the task is ended with the WARNING
+  fixlet.
+- The enable task now fails when the Root Server could not create its
+  scheduled cleanup action. Before, the action reported Completed with
+  logging on and no cleanup scheduled. End the logging with the WARNING
+  fixlet.
 - Judge each PerfMon counter on two numbers: its average across the capture
   and its average in its busiest hour. An area is Advisory when only the
   busiest hour is over the limit. It fails when the capture average is over

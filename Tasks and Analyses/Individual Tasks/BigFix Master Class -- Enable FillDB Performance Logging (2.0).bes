@@ -379,7 +379,16 @@ folder create "{parameter "fillDBPerfLogsFolder"}"
 //*   disable debug logging task.
 //* 
 
-setting "__FillDB_Perf_Logs_Backup_Value"="{if (exists value "PerformanceDataPath" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry) then (value "PerformanceDataPath" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry as string) else ("was not set")}" on "{parameter "action issue date" of action}" for client
+// Keep the first snapshot across reruns. A value of __NOT_SET__ means the original setting was absent.
+if {not exists values of settings "__FillDB_Perf_Logs_Path_Original" of client}
+setting "__FillDB_Perf_Logs_Path_Original"="{if exists value "PerformanceDataPath" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry then (value "PerformanceDataPath" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry as string) else "__NOT_SET__"}" on "{parameter "action issue date" of action}" for client
+endif
+if {not exists values of settings "__FillDB_Perf_Logs_Enabled_Original" of client}
+setting "__FillDB_Perf_Logs_Enabled_Original"="{if exists value "EnablePerformanceLogging" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry then (value "EnablePerformanceLogging" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry as string) else "__NOT_SET__"}" on "{parameter "action issue date" of action}" for client
+endif
+if {not exists values of settings "__FillDB_Perf_Logs_Size_Original" of client}
+setting "__FillDB_Perf_Logs_Size_Original"="{if exists value "PerfLogFileSizeLimit" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry then (value "PerfLogFileSizeLimit" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry as string) else "__NOT_SET__"}" on "{parameter "action issue date" of action}" for client
+endif
 
 waithidden powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$Name='filldb'; $Target='Stopped'; $ErrorActionPreference = 'Stop'; if (-not $LogPath) {{ $LogPath = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'MasterClassWorkbench\ServiceTransitions.log'; }; function Write-HCServiceStatus([string]$Message) {{ $entry = [DateTime]::UtcNow.ToString('o') + ' [' + $Name + '] ' + $Message; Write-Output $entry; try {{ [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($LogPath)); [IO.File]::AppendAllText($LogPath, $entry + [Environment]::NewLine); } catch {{ Write-Warning ('Cannot write service status log: ' + $_.Exception.Message); }; }; function Wait-HCServiceState($Controller, [string]$DesiredState) {{ $pending = if ($DesiredState -eq 'Stopped') {{ 'StopPending' } else {{ 'StartPending' }; $clock = [Diagnostics.Stopwatch]::StartNew(); $nextLog = 0; while ($true) {{ $Controller.Refresh(); $state = $Controller.Status.ToString(); if ($state -eq $DesiredState) {{ Write-HCServiceStatus ($state + ' after ' + [Math]::Floor($clock.Elapsed.TotalSeconds) + ' seconds'); return; }; if ($state -ne $pending) {{ throw ('Expected ' + $DesiredState + ' or ' + $pending + ', found ' + $state); }; if ($clock.Elapsed.TotalSeconds -ge $nextLog) {{ Write-HCServiceStatus ('Waiting for ' + $DesiredState + '; state=' + $state + '; elapsed=' + [Math]::Floor($clock.Elapsed.TotalSeconds) + ' seconds'); $nextLog = $clock.Elapsed.TotalSeconds + 30; }; Start-Sleep -Seconds 1; }; }; $s = $null; try {{ $s = (@(Get-Service -Name $Name -ErrorAction SilentlyContinue) + @(Get-Service -DisplayName $Name -ErrorAction SilentlyContinue))[0]; if ($null -eq $s) {{ throw 'Service not found' }; $s.Refresh(); Write-HCServiceStatus ('Requested ' + $Target + '; initial state=' + $s.Status); if ($Target -eq 'Stopped') {{ if ($s.Status -eq 'StartPending') {{ Wait-HCServiceState $s 'Running' }; if ($s.Status -ne 'Stopped' -and $s.Status -ne 'StopPending') {{ Stop-Service -InputObject $s -Force -NoWait -ErrorAction Stop; }; } else {{ if ($s.Status -eq 'StopPending') {{ Wait-HCServiceState $s 'Stopped' }; if ($s.Status -ne 'Running' -and $s.Status -ne 'StartPending') {{ $s.Start() }; }; Wait-HCServiceState $s $Target; } catch {{ $failure = $_.Exception.Message; Write-HCServiceStatus ('ERROR: ' + $failure); if ($null -ne $s) {{ try {{ $s.Refresh(); if ($s.Status -eq 'StopPending') {{ Write-HCServiceStatus 'Recovery: waiting for the outstanding stop before restoring Running'; Wait-HCServiceState $s 'Stopped'; }; if ($s.Status -eq 'Stopped') {{ Write-HCServiceStatus 'Recovery: restoring Running after the failed operation'; $s.Start(); Wait-HCServiceState $s 'Running'; } elseif ($s.Status -eq 'StartPending') {{ Wait-HCServiceState $s 'Running'; }; if ($s.Status -ne 'Running') {{ throw ('Service is ' + $s.Status + ', not Running') }; Write-HCServiceStatus ('FAILED operation; final state=' + $s.Status); } catch {{ Write-HCServiceStatus ('RECOVERY FAILED: ' + $_.Exception.Message + '; last state=' + $s.Status + '; operator intervention required'); }; }; throw ('Service operation failed for ' + $Name + ': ' + $failure); };"
 continue if {exit code of action = 0}
@@ -404,8 +413,8 @@ endif
 //*   configured log folder goes quiet. Leave a clear notice in that original folder.
 //*
 
-if {exists values whose (it != "" and it as lowercase != "was not set" and it contains "\" and exists folder (preceding text of last "\" of it)) of settings "__FillDB_Perf_Logs_Backup_Value" of client}
-waithidden cmd.exe /C if exist "{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Backup_Value" of client)) & "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}" del /F /Q "{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Backup_Value" of client)) & "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}"
+if {exists values whose (it != "" and it != "__NOT_SET__" and it contains "\" and exists folder (preceding text of last "\" of it)) of settings "__FillDB_Perf_Logs_Path_Original" of client}
+waithidden cmd.exe /C if exist "{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client)) & "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}" del /F /Q "{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client)) & "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}"
 delete __createfile
 
 createfile until _HC_FILLDB_PERFORMANCE_MOVED_EOF_
@@ -423,7 +432,7 @@ The configured FillDB performance log path is restored when the generated disabl
 If the health check is complete but logging did not revert automatically, run the companion task named "WARNING: BigFix Master Class -- FillDB Performance Logging is Enabled (2.0)" in the BigFix console. After the configured path is restored, delete this notice if it remains.
 _HC_FILLDB_PERFORMANCE_MOVED_EOF_
 
-move __createfile "{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Backup_Value" of client)) & "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}"
+move __createfile "{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client)) & "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}"
 endif
 
 //*
@@ -499,13 +508,22 @@ continue if {{exit code of action = 0}
 //*		centralized HC logging
 //*
 
-if {{exists values whose (it as lowercase != "was not set") of settings "__FillDB_Perf_Logs_Backup_Value" of client}
-regset "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "PerformanceDataPath"="{{escape of concatenation "" of values of settings "__FillDB_Perf_Logs_Backup_Value" of client}"
+// Restore each saved original. A value of __NOT_SET__ means the original was absent, so the value is removed.
+if {{exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Path_Original" of client}
+	regset "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "PerformanceDataPath"="{{escape of concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client}"
 else
-regdelete "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "PerformanceDataPath"
+	regdelete "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "PerformanceDataPath"
 endif
-regset "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "EnablePerformanceLogging"="0"
-regdelete "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "PerfLogFileSizeLimit"
+if {{exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Enabled_Original" of client}
+	regset "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "EnablePerformanceLogging"="{{escape of concatenation "" of values of settings "__FillDB_Perf_Logs_Enabled_Original" of client}"
+else
+	regdelete "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "EnablePerformanceLogging"
+endif
+if {{exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Size_Original" of client}
+	regset "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "PerfLogFileSizeLimit"=dword:{{(concatenation "" of values of settings "__FillDB_Perf_Logs_Size_Original" of client) as integer as hexadecimal}
+else
+	regdelete "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "PerfLogFileSizeLimit"
+endif
 
 //*
 //*		Sleep 5 secs - without this sometimes the service does not come back up
@@ -520,10 +538,12 @@ continue if {{exit code of action = 0}
 //*
 
 setting delete "__FillDB_Perf_Logs_Expiration" on "{parameter "action issue date"}" for client
-if {{exists values whose (it contains "\" and exists file ((preceding text of last "\" of it) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt")) of settings "__FillDB_Perf_Logs_Backup_Value" of client}
-waithidden cmd.exe /C if exist "{{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Backup_Value" of client)) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}" del /F /Q "{{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Backup_Value" of client)) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}"
+if {{exists values whose (it contains "\" and exists file ((preceding text of last "\" of it) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt")) of settings "__FillDB_Perf_Logs_Path_Original" of client}
+waithidden cmd.exe /C if exist "{{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client)) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}" del /F /Q "{{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client)) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}"
 endif
-setting delete "__FillDB_Perf_Logs_Backup_Value" on "{parameter "action issue date"}" for client
+setting delete "__FillDB_Perf_Logs_Path_Original" on "{parameter "action issue date"}" for client
+setting delete "__FillDB_Perf_Logs_Enabled_Original" on "{parameter "action issue date"}" for client
+setting delete "__FillDB_Perf_Logs_Size_Original" on "{parameter "action issue date"}" for client
 
 //*
 //*		Write out / update a readme file.
@@ -610,6 +630,8 @@ move __createfile "{parameter "xmlFilesFolder" & "\disable_filldb_performance_lo
 
 waithidden cmd.exe /C ""{parameter "cliFolder" & "\iem"}" login -q --server=https://{if ((parameter "rootServerName") != "") then (parameter "rootServerName") else (host name of root server)}:{parameter "apiPort"} --user="{parameter "apiUsername"}" --password="{parameter "apiPassword"}" --masthead="{preceding text of last "\" of pathname of data folder of client & "\actionsite.afxm"}""
 waithidden cmd.exe /C "{parameter "cliFolder" & "\iem"}" POST {parameter "xmlFilesFolder" & "\disable_filldb_performance_logging.xml"} https://localhost:{parameter "apiPort"}/api/actions
+//* The action fails here when the cleanup action was not created. Logging is then still on. End it with the matching WARNING fixlet.
+continue if {exit code of action = 0}
 endif
 
 elseif {(parameter "res") is "n"}

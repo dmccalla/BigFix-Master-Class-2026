@@ -83,7 +83,7 @@
             },
             {
               "name": "Performance backup marker value is removed",
-              "query": "exists values of settings \"__FillDB_Perf_Logs_Backup_Value\" of client",
+              "query": "exists values of settings \"__FillDB_Perf_Logs_Path_Original\" of client",
               "equals": "False"
             },
             {
@@ -153,7 +153,7 @@
               },
               {
                 "name": "Generated disable removes the performance backup marker value",
-                "query": "exists values of settings \"__FillDB_Perf_Logs_Backup_Value\" of client",
+                "query": "exists values of settings \"__FillDB_Perf_Logs_Path_Original\" of client",
                 "equals": "False"
               },
               {
@@ -246,7 +246,7 @@
             },
             {
               "name": "Performance backup marker value is removed",
-              "query": "exists values of settings \"__FillDB_Perf_Logs_Backup_Value\" of client",
+              "query": "exists values of settings \"__FillDB_Perf_Logs_Path_Original\" of client",
               "equals": "False"
             },
             {

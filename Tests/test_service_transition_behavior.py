@@ -28,8 +28,14 @@ $script:starts = 0;
 $script:stops = 0;
 $script:stopAt = [int]$scenario.stopAfter;
 $script:startAt = 0;
+$script:ackAt = -1;
 $script:fake = [pscustomobject]@{Status=[string]$scenario.initial; ServiceName='FakeService'};
 $script:fake | Add-Member ScriptMethod Refresh {
+    # lateStop: the stop was accepted but the state still reads Running for a while.
+    if ($script:ackAt -ge 0 -and $this.Status -eq 'Running' -and $script:virtualSeconds -ge $script:ackAt) {
+        $this.Status = 'Stopped';
+        $script:ackAt = -1;
+    };
     if ($this.Status -eq 'StopPending' -and $script:virtualSeconds -ge $script:stopAt) {
         $this.Status = 'Stopped';
     };
@@ -53,7 +59,11 @@ function Stop-Service {
     if (-not $NoWait) { throw 'Blocking stop is forbidden by the harness' };
     $script:stops++;
     if ($scenario.failBeforeStop) { throw 'Synthetic stop rejected' };
-    $InputObject.Status = if ($scenario.unexpectedRunning) { 'Running' } else { 'StopPending' };
+    if ($scenario.lateStop) {
+        $script:ackAt = $script:virtualSeconds + [int]$scenario.lateStop;
+    } else {
+        $InputObject.Status = if ($scenario.unexpectedRunning) { 'Running' } else { 'StopPending' };
+    };
     if ($scenario.failAfterStop) { throw 'Synthetic error after stop accepted' };
 };
 function Start-Sleep {
@@ -166,6 +176,17 @@ def test_unexpected_state_is_a_failure_not_a_success(tmp_path):
     result, log = run_transition(tmp_path, "Stopped", unexpectedRunning=True)
     assert not result["ok"] and result["state"] == "Running"
     assert "Expected Stopped or StopPending, found Running" in log
+    # The failure comes only after the 30 second allowance.
+    assert result["seconds"] >= 30
+
+
+def test_stop_that_still_reads_running_for_a_moment_is_not_a_failure(tmp_path):
+    # Lab, 12-21-2026: bes-mcp-server read Running 90 ms after the stop request,
+    # then went straight to Stopped. The action must not fail on that.
+    result, log = run_transition(tmp_path, "Stopped", lateStop=2)
+    assert result["ok"] and result["state"] == "Stopped"
+    assert result["stops"] == 1 and result["starts"] == 0
+    assert "ERROR" not in log
 
 
 def test_recovery_failure_reports_operator_intervention(tmp_path):

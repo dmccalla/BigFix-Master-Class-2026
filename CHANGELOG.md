@@ -5,6 +5,19 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- FillDB Performance logging: an older cleanup action can no longer act on
+  a later capture. Each enable writes its own action ID to
+  `__FillDB_Perf_Logs_Capture_ID` and the cleanup action it creates requires
+  that ID. Before this, a second enable within a day could restart FillDB
+  twice and leave saved-value markers behind. Found in the lab.
+
+- Service restarts: a stop or start request now has 30 seconds to show as
+  pending before the task treats it as a failure.
+
+- The FillDB Performance WARNING fixlet writes its closing note under C:,
+  where the enable task keeps the logs. It used the server install drive,
+  so on a server installed elsewhere the action reported exit code 1.
+
 - FillDB Performance logging cleanup now returns every setting to its state
   before the collection. The enable task saves each value it changes, once.
   Cleanup restores each saved value and removes a value that did not exist

@@ -39,6 +39,14 @@ function Wait-HCServiceState($Controller, [string]$DesiredState) {
             return;
         };
         if ($state -ne $pending) {
+            # A stop or start request can take a moment to show as pending.
+            # Seen in the lab on 12-21-2026: bes-mcp-server still read Running
+            # 90 ms after the stop request and the action failed. Allow 30
+            # seconds for the state to change before treating it as a failure.
+            if ($clock.Elapsed.TotalSeconds -lt 30) {
+                Start-Sleep -Seconds 1;
+                continue;
+            };
             throw ('Expected ' + $DesiredState + ' or ' + $pending + ', found ' + $state);
         };
         if ($clock.Elapsed.TotalSeconds -ge $nextLog) {

@@ -14,10 +14,18 @@
 3. A dword written from a parameter must be converted to hexadecimal.
 4. The FillDB Performance WARNING fixlet wrote its closing note to the server
    install drive. The enable task uses C:, so the exit code was 1.
+
+Found in the rerun the same day:
+
+5. A cleanup action issued before the enable it ended up cleaning dated its
+   setting commands with its own issue date. BigFix ignores a setting change
+   older than the setting, so the saved-value markers stayed behind. Cleanup
+   commands are now dated with the current time.
 """
 
 from __future__ import annotations
 
+import html
 import re
 from pathlib import Path
 
@@ -94,3 +102,55 @@ def test_filldb_warning_fixlet_uses_the_drive_the_enable_task_writes_to():
         and p.name.startswith("WARNING")
     )
     assert 'parameter "driveLetter" = "C:"' in task.read_text(encoding="utf-8-sig")
+
+
+DATED = re.compile(
+    rf"^\s*setting (?:delete )?{Q}([^\"&]+){Q}.*? on {Q}(\{{+)(.*?)\}}{Q} for client\s*$"
+)
+# Upload settings are not part of logging cleanup. They keep the issue date.
+NOT_LOGGING = ("ArchiveManager", "UploadManager")
+
+
+def _dated_commands(task):
+    """(inside a generated action, setting name, braces, date expression)."""
+    outer = None
+    for line in task.read_text(encoding="utf-8").splitlines():
+        plain = html.unescape(line).strip()
+        if outer is None:
+            start = re.match(r"createfile until (\S+)", plain)
+            if start:
+                outer = start.group(1)
+        elif plain == outer:
+            outer = None
+        match = DATED.match(line)
+        if match and not any(word in match.group(1) for word in NOT_LOGGING):
+            yield outer is not None, match.group(1), match.group(2), match.group(3)
+
+
+@pytest.mark.parametrize("task", TASKS, ids=lambda p: p.stem[-60:])
+def test_cleanup_setting_commands_use_the_current_time(task):
+    name = task.name
+    cleanup_only = (
+        "is Enabled" in name or "POST HEALTH CHECK ONLY" in name or "Day 4" in name
+    )
+    enables = (
+        ("Enable" in name and "is Enabled" not in name)
+        or "Day 2" in name
+        or "Day 3" in name
+    )
+    if not (cleanup_only or enables):
+        pytest.skip("not a logging task")
+    wrong = []
+    for generated, setting, braces, date in _dated_commands(task):
+        if generated:
+            # A doubled brace is left for the cleanup action to evaluate when it
+            # runs. A single brace would be filled in when the enable runs.
+            ok = braces == "{{" and date == "now"
+        elif cleanup_only:
+            ok = braces == "{" and date == "now"
+        else:
+            # An enable step keeps the issue date of the enable action.
+            ok = "action issue date" in date
+        if not ok:
+            wrong.append((setting, braces + date))
+    assert not wrong, wrong

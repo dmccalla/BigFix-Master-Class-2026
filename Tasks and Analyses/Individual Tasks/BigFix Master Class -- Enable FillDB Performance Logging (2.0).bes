@@ -538,14 +538,14 @@ continue if {{exit code of action = 0}
 //*		Delete the expiration breadcrumb
 //*
 
-setting delete "__FillDB_Perf_Logs_Expiration" on "{parameter "action issue date"}" for client
-setting delete "__FillDB_Perf_Logs_Capture_ID" on "{parameter "action issue date"}" for client
+setting delete "__FillDB_Perf_Logs_Expiration" on "{{now}" for client
+setting delete "__FillDB_Perf_Logs_Capture_ID" on "{{now}" for client
 if {{exists values whose (it contains "\" and exists file ((preceding text of last "\" of it) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt")) of settings "__FillDB_Perf_Logs_Path_Original" of client}
 waithidden cmd.exe /C if exist "{{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client)) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}" del /F /Q "{{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client)) &amp; "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}"
 endif
-setting delete "__FillDB_Perf_Logs_Path_Original" on "{parameter "action issue date"}" for client
-setting delete "__FillDB_Perf_Logs_Enabled_Original" on "{parameter "action issue date"}" for client
-setting delete "__FillDB_Perf_Logs_Size_Original" on "{parameter "action issue date"}" for client
+setting delete "__FillDB_Perf_Logs_Path_Original" on "{{now}" for client
+setting delete "__FillDB_Perf_Logs_Enabled_Original" on "{{now}" for client
+setting delete "__FillDB_Perf_Logs_Size_Original" on "{{now}" for client
 
 //*
 //*		Write out / update a readme file.

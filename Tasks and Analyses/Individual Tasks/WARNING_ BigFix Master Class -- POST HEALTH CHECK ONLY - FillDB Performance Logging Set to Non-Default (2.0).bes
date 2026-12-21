@@ -123,11 +123,11 @@ if {(parameter "res") is "y"}
 	endif
 
 	//* Clear the health check's own markers so a later toggle starts from a clean slate.
-	setting delete "__FillDB_Perf_Logs_Path_Original" on "{parameter "action issue date"}" for client
-	setting delete "__FillDB_Perf_Logs_Enabled_Original" on "{parameter "action issue date"}" for client
-	setting delete "__FillDB_Perf_Logs_Size_Original" on "{parameter "action issue date"}" for client
-	setting delete "__FillDB_Perf_Logs_Expiration" on "{parameter "action issue date"}" for client
-	setting delete "__FillDB_Perf_Logs_Capture_ID" on "{parameter "action issue date"}" for client
+	setting delete "__FillDB_Perf_Logs_Path_Original" on "{now}" for client
+	setting delete "__FillDB_Perf_Logs_Enabled_Original" on "{now}" for client
+	setting delete "__FillDB_Perf_Logs_Size_Original" on "{now}" for client
+	setting delete "__FillDB_Perf_Logs_Expiration" on "{now}" for client
+	setting delete "__FillDB_Perf_Logs_Capture_ID" on "{now}" for client
 
 endif
 ]]></ActionScript>

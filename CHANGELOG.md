@@ -18,6 +18,13 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
   where the enable task keeps the logs. It used the server install drive,
   so on a server installed elsewhere the action reported exit code 1.
 
+- FillDB Performance logging cleanup: the saved-value marker removals are now
+  dated with the current time. That covers the generated cleanup action, the
+  WARNING fixlet and the POST HEALTH CHECK ONLY fixlet. A cleanup action
+  issued before the enable it ended up cleaning used its own issue date.
+  BigFix ignores a setting change older than the setting, so the markers
+  stayed behind. Found in the Health Check lab.
+
 - FillDB Performance logging cleanup now returns every setting to its state
   before the collection. The enable task saves each value it changes, once.
   Cleanup restores each saved value and removes a value that did not exist

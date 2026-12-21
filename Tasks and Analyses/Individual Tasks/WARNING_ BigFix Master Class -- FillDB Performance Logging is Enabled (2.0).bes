@@ -182,11 +182,11 @@ waithidden cmd.exe /C echo The FillDB Performance log in this folder is no longe
 
 
 
-setting delete "__FillDB_Perf_Logs_Expiration" on "{parameter "action issue date" of action}" for client
-setting delete "__FillDB_Perf_Logs_Capture_ID" on "{parameter "action issue date" of action}" for client
-setting delete "__FillDB_Perf_Logs_Path_Original" on "{parameter "action issue date" of action}" for client
-setting delete "__FillDB_Perf_Logs_Enabled_Original" on "{parameter "action issue date" of action}" for client
-setting delete "__FillDB_Perf_Logs_Size_Original" on "{parameter "action issue date" of action}" for client
+setting delete "__FillDB_Perf_Logs_Expiration" on "{now}" for client
+setting delete "__FillDB_Perf_Logs_Capture_ID" on "{now}" for client
+setting delete "__FillDB_Perf_Logs_Path_Original" on "{now}" for client
+setting delete "__FillDB_Perf_Logs_Enabled_Original" on "{now}" for client
+setting delete "__FillDB_Perf_Logs_Size_Original" on "{now}" for client
 
 elseif {(parameter "res") is "n"}
 	exit -1

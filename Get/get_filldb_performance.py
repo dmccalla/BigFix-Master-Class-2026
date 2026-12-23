@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import shutil
 import sys
 from datetime import datetime
@@ -333,6 +334,54 @@ def find_stat_text(rows: list[dict[str, str]], stat_name: str) -> str:
         if object_name == wanted:
             return row.get("Count") or ""
     return ""
+
+
+# Interpret the analyzer timestamps locally. The standalone tool does not
+# include the full report collection window module.
+_FILLDB_TS_FORMATS = (
+    "%Y-%m-%d %H:%M:%S",
+    "%Y-%m-%dT%H:%M:%S",
+    "%Y-%m-%d %H:%M",
+)
+
+
+def _parse_filldb_ts(raw: str) -> datetime | None:
+    """Parse a FillDB timestamp, dropping any trailing timezone offset."""
+    cleaned = raw.strip()
+    # Strip trailing timezone like "-05:00", "+0530", "Z".
+    cleaned = re.sub(r"(?:[+-]\d{2}:?\d{2}|Z)$", "", cleaned).strip()
+    for fmt in _FILLDB_TS_FORMATS:
+        try:
+            return datetime.strptime(cleaned, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def measured_capture_time(rows: list[dict[str, str]], stat_name: str) -> str:
+    """Return the start or end time the analyzer measured, in the report's format.
+
+    The text is returned as the analyzer wrote it when it is not a time this
+    module can read. It is empty when the analyzer recorded none.
+    """
+    text = find_stat_text(rows, stat_name).strip()
+    measured = _parse_filldb_ts(text) if text else None
+    return measured.strftime("%m-%d-%Y %H:%M") if measured else text
+
+
+def capture_window(
+    rows: list[dict[str, str]], supplied_start: str, supplied_end: str
+) -> tuple[str, str]:
+    """Label the capture with the FillDB start/end the analyzer recorded.
+
+    A supplied collection window can hold the engagement dates, which are not
+    when this log was captured. The supplied window is used only when the
+    analyzer recorded no time, so the chart header is still populated.
+    """
+    return (
+        measured_capture_time(rows, "FillDB start time") or supplied_start,
+        measured_capture_time(rows, "FillDB end time") or supplied_end,
+    )
 
 
 def format_metadata_date(value: str) -> str:
@@ -1030,13 +1079,9 @@ def main() -> int:
         if Path(csv_path).resolve() != source_csv.resolve():
             shutil.copy2(csv_path, source_csv)
         rows = parse_filldb_csv(csv_path)
-        # When the collection window wasn't supplied, fall back to the FillDB
-        # start/end the analyzer recorded, so the chart header is populated and
-        # correct on the raw-log path even without the UI's auto-detection.
-        if not clean_user_path(collection_start):
-            collection_start = find_stat_text(rows, "FillDB start time")
-        if not clean_user_path(collection_end):
-            collection_end = find_stat_text(rows, "FillDB end time")
+        collection_start, collection_end = capture_window(
+            rows, collection_start, collection_end
+        )
         metadata = build_capture_metadata(
             collection_start,
             collection_end,

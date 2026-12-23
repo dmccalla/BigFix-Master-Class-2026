@@ -178,6 +178,14 @@ def test_every_capped_reading_gets_a_marker(monkeypatch, tmp_path):
     assert all(line.get_linestyle() == "None" for line in markers)
     labels = [t.get_text() for t in axis.texts]
     assert labels.count("Actual peak 15.0, above scale") == 1
+    footer = next(
+        t.get_text() for t in figures[0].texts if "Actual peak:" in t.get_text()
+    )
+    display_cap = perfmon.fmt_number(chart[counter].max())
+    assert (
+        f"▲ marks readings above the display cap of {display_cap}. "
+        "Capping tall spikes keeps smaller changes visible."
+    ) in footer
 
 
 def test_uncapped_chart_has_no_marker(monkeypatch, tmp_path):
@@ -188,3 +196,4 @@ def test_uncapped_chart_has_no_marker(monkeypatch, tmp_path):
     export(chart, counter, findings, tmp_path)
     axis = figures[0].axes[0]
     assert not [line for line in axis.lines if line.get_marker() == "^"]
+    assert all("▲" not in t.get_text() for t in figures[0].texts)

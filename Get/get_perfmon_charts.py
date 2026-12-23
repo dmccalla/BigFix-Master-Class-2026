@@ -37,6 +37,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 from collections import OrderedDict
 from datetime import datetime
 from pathlib import Path
@@ -2516,8 +2517,6 @@ def export_png_charts(
         # Subtitle (scale note)
         true_max_str = fmt_number(max_raw)
         scale_note = f"Y-Axis: 0 to {fmt_number(amax)}  |  Actual peak: {true_max_str}  |  Readings: {finding.get('Samples', len(raw_vals))}"
-        if max_raw > display_max + max(0.005, abs(max_raw) * 1e-6):
-            scale_note += f"  |  Display capped at {fmt_number(display_max)}"
         # Every reading the display cap altered gets a marker at the cap, not
         # only the peak (P4, 12-11-2026).
         capped_times = pd.to_datetime(
@@ -2534,6 +2533,9 @@ def export_png_charts(
                 markersize=8,
                 zorder=8,
             )
+        elif max_raw > display_max + max(0.005, abs(max_raw) * 1e-6):
+            # Older findings may record the peak without individual cap times.
+            scale_note += f"  |  Display capped at {fmt_number(display_max)}"
         if max_raw > amax + max(0.005, abs(max_raw) * 1e-6):
             ax.text(
                 0.99,
@@ -2558,10 +2560,18 @@ def export_png_charts(
             color=THEME.title,
             fontfamily=_FONT_FAMILY,
         )
+        footer_text = "\n".join(textwrap.wrap(scale_note, width=122))
+        if not capped_times.empty:
+            cap_note = (
+                f"▲ marks readings above the display cap of {fmt_number(display_max)}. "
+                "Capping tall spikes keeps smaller changes visible."
+            )
+            footer_text += "\n" + cap_note
+            manifest[-1]["cap_note"] = cap_note
         footer = fig.text(
             0.5,
             0.01,
-            "\n".join(__import__("textwrap").wrap(scale_note, width=122)),
+            footer_text,
             ha="center",
             fontsize=16,
             color=THEME.text,

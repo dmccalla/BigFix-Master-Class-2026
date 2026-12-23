@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Use the measured FillDB capture times when available. Explain the triangle
+  markers on PerfMon charts that cap tall spikes. Sync the shared sample
+  validation record with the Platform Health Check.
 - Judge each PerfMon counter on two numbers: its average across the capture
   and its average in its busiest hour. An area is Advisory when only the
   busiest hour is over the limit. It fails when the capture average is over

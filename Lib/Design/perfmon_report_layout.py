@@ -61,9 +61,8 @@ def finalize_perfmon_layout(output_path, chart_folder, section_title=None):
             continue
         description = f"{row['counter']}. PerfMon counter results for the capture."
         if row.get("maximum") is not None:
-            description += (
-                f" Actual peak {row['maximum']}. Display scale may cap outliers."
-            )
+            cap_note = row.get("cap_note") or "Display scale may cap outliers."
+            description += f" Actual peak {row['maximum']}. {cap_note}"
         picture._inline.docPr.set("descr", description)
         picture._inline.docPr.set("title", row["counter"])
         changed = True

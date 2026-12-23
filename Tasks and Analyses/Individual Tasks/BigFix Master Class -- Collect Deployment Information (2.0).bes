@@ -1768,8 +1768,8 @@ if {exit code of action != 0}
 exit {exit code of action}
 endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
-// DI-055  Number of relays that have not reported within the last 7 days (the answer text still says 1 day)
-waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20relays%20that%20have%20not%20reported%20within%20the%20last%201%20day%3A%20%22%20%26%20number%20of%20bes%20computers%20whose%20(last%20report%20time%20of%20it%20%3C%20(now%20-%20(10080%20*%20minute))%20and%20relay%20server%20flag%20of%20it)%20as%20string" -Capture "{parameter "relayServerInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 55 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
+// DI-055  Number of relays that have not reported within the last 7 days
+waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20relays%20that%20have%20not%20reported%20within%20the%20last%207%20days%3A%20%22%20%26%20number%20of%20bes%20computers%20whose%20(last%20report%20time%20of%20it%20%3C%20(now%20-%20(10080%20*%20minute))%20and%20relay%20server%20flag%20of%20it)%20as%20string" -Capture "{parameter "relayServerInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 55 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
 endif
@@ -3339,8 +3339,8 @@ if {exit code of action != 0}
 exit {exit code of action}
 endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
-// DI-114  Number of operators who logged in within the last 4 weeks (the answer text says Not Logged for One Month)
-waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20Operators%20Not%20Logged%20for%20One%20Month%3A%20%22%20%26%20number%20of%20bes%20users%20whose%20%28exists%20last%20login%20time%20of%20it%20AND%20%28now%20-%20last%20login%20time%20of%20it%20%3C%204%20%2A%20week%29%29%20as%20string" -Capture "{parameter "operatorInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 114 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
+// DI-114  Number of operators who logged in within the last 4 weeks
+waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20Operators%20Logged%20In%20Within%20Four%20Weeks%3A%20%22%20%26%20number%20of%20bes%20users%20whose%20%28exists%20last%20login%20time%20of%20it%20AND%20%28now%20-%20last%20login%20time%20of%20it%20%3C%204%20%2A%20week%29%29%20as%20string" -Capture "{parameter "operatorInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 114 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
 endif

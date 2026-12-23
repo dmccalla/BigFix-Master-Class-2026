@@ -5,6 +5,13 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Collect Deployment Information now labels two answers by what their
+  queries count. The queries are unchanged.
+  - DI-055 now reads "Number of relays that have not reported within the
+    last 7 days". It used the 1-day label of DI-054.
+  - DI-114 now reads "Number of Operators Logged In Within Four Weeks". It
+    read "Not Logged for One Month".
+
 - FillDB performance logging now follows the reset design of 12-22-2026.
   It replaces the restore design of 12-21-2026. A lab run on 12-21-2026
   found that a second WARNING could turn off a server's own logging.

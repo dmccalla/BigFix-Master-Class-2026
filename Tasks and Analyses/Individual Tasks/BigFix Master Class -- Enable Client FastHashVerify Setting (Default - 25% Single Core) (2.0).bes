@@ -83,7 +83,7 @@
 				<Link>here</Link>
 				<PostLink> to deploy this action.</PostLink>
 			</Description>
-			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell">//* Enable FastHashVerify and allocate ~25% of a single CPU core execution for hashes.  This is the Default for the setting when enabled. When NOT emabled is uses the default of 2%.  
+			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell">//* Enable FastHashVerify. A work value of 20 and a sleep value of 60 use about 25% of one CPU core.
 setting "_BESClient_Download_FastHashVerify"="1" on "{parameter "action issue date" of action}" for client
 setting "_BESClient_Resource_WorkFastHashVerify"="20" on "{parameter "action issue date" of action}" for client
 setting "_BESClient_Resource_SleepFastHashVerify"="60" on "{parameter "action issue date" of action}" for client</ActionScript>

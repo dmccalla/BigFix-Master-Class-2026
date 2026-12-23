@@ -163,7 +163,7 @@ hcSync();</script><script>document.getElementById('hcTog').onkeydown=function(e)
 //*
 //*     - Captures deployment information from the root server through the REST API, using the
 //*       IEM CLI (iem GET query). The operator chooses which sections to collect.
-//*     - Results are written to Results\Deployment_Information, one subfolder per section.
+//*     - Results are written to Results\Deployment_Information in the General, Server, Relays, Clients, Content and Operators subfolders. Diagnostics go to the Diagnostics subfolder.
 //*     - Every query follows the pattern described under HOW EACH QUERY WORKS below.
 //*     - The only PowerShell is one helper script (see WHY THIS TASK USES POWERSHELL below).
 //*       It does not change what is collected.
@@ -174,12 +174,11 @@ hcSync();</script><script>document.getElementById('hcTog').onkeydown=function(e)
 //*
 //*     SET SOME PARAMETERS
 //*
-//*     - These parameters can be used to control the location and naming of the various health check files 
+//*     - These parameters can be used to control the location and naming of the various collection files 
 //*     and folders. 
 //*
-//*     - Ideally, the only thing that would be changed here would be the driveLetter.  Be careful about
-//*     adjusting anything else.  Add more parameters for more folders. Do not declare any hardcoded
-//*		parameters.  
+//*     - Ideally, the only thing changed here is the driveLetter. Be careful about adjusting anything else.
+//*     Add more parameters for more folders. Build folder paths from these parameters.
 //*
 //* ====================================================================================================>
 
@@ -192,9 +191,7 @@ parameter "apiQueryDelaySeconds" = "{if exists parameter "queryDelaySeconds" of 
 parameter "toolsFolder" = "{parameter "rootFolder" & "\Tools"}"
 parameter "resultsFolder" = "{parameter "rootFolder" & "\Results"}"
 parameter "deploymentInfoResultsFolder" = "{parameter "resultsFolder" & "\Deployment_Information"}"
-// Deployment_Information is grouped into subfolders rather than one flat pile of files.
-// The Workbench resolves captures recursively, so a package collected before this
-// change still builds.
+// Deployment_Information is grouped into subfolders by section.
 parameter "diGeneralFolder"   = "{parameter "deploymentInfoResultsFolder" & "\General"}"
 parameter "diServerFolder"    = "{parameter "deploymentInfoResultsFolder" & "\Server"}"
 parameter "diRelaysFolder"    = "{parameter "deploymentInfoResultsFolder" & "\Relays"}"
@@ -273,10 +270,9 @@ waithidden cmd.exe /C mkdir "{parameter "diOperatorsFolder"}"
 //*
 //*     - WHY IT IS NEEDED. ActionScript can start a program and read its exit code. It cannot read an
 //*       HTTP status, check that an XML answer is complete, time a request, or remember anything
-//*       between 184 separate requests. The helper does those four jobs. Without them the task cannot
+//*       between 185 separate requests. The helper does those four jobs. Without them the task cannot
 //*       tell a failed request from an empty answer. It would keep sending requests to a server that
 //*       is refusing the login or is down, and the capture could look complete when it is not.
-//*       Before the helper each query was one cmd.exe line with no check of the result.
 //*
 //*     - WHAT IT DOES NOT DO. It makes no network connection of its own. It only starts the local
 //*       IEM CLI whose path this task passes in. It never receives the user name or password (the task
@@ -321,8 +317,7 @@ createfile until DI_REQUEST_HELPER_EOF
 # remember anything between the 185 separate requests this task makes. Without
 # those four things the task cannot tell a failed request from an empty answer.
 # It would keep sending requests to a server that is refusing the login or is
-# down, and the capture could look complete when it is not. Before this helper
-# each query was a single cmd.exe line with no check of the result.
+# down, and the capture could look complete when it is not.
 #
 # WHAT IT DOES NOT DO
 # - It makes no network connection of its own. It only starts the local IEM CLI
@@ -444,7 +439,7 @@ function Format-Known($value) {{
     if ($null -eq $value -or [string]::IsNullOrWhiteSpace([string]$value)) {{ return 'Unavailable' }
     return [string]$value
 }
-# Turns milliseconds into hh:mm:ss text for the summary.
+# Turns milliseconds into elapsed time text for the summary. The format is the TimeSpan constant format.
 function Format-Duration($milliseconds) {{
     return [TimeSpan]::FromMilliseconds([Math]::Max(0, [double]$milliseconds)).ToString('c')
 }
@@ -460,10 +455,10 @@ function Convert-EvaluationMs($value) {{
     return $number
 }
 # RUN RECORD. Created once at Init. Holds the start time, the sections the
-# operator selected, how many requests are planned, and the SHA-256 of this
-# script and of the query list so a reviewer can tie a run to the exact code.
+# operator selected, how many requests are planned, the SHA-256 of this script
+# (computed at run time) and a fixed SHA-256 of the query list (stored in this script and checked by a test).
 function New-RunContext {{
-    # Counts are verified against the unchanged task requests by offline contracts.
+    # Requests in each section. General is 30 here. The 2 Admin Tool resource requests (DI-027 and DI-028) are added below.
     $counts = [ordered]@{{ General = 30; Root = 8; Relays = 25; RelayAffiliation = 3; Clients = 21; ClientSettings = 18; Operators = 19; Content = 28; Properties = 12; Actions = 19 }
     $selected = @()
     foreach ($item in $SelectedSections.Split(';')) {{
@@ -498,9 +493,10 @@ function New-RunContext {{
     }
 }
 # After every request: adds its timing and outcome to the run totals and the
-# per-section totals, keeps the 10 slowest requests and the first 20 failures,
-# and copies a few aggregate counts (computers, relays, server version) into
-# the summary. Only query numbers are kept, never capture names or answers.
+# per-section totals, and keeps the 10 slowest requests and the first 20 failures.
+# Those two lists keep the query number, section, resource, outcome and timings. They never keep the capture name or the answer.
+# For eight labelled queries (computers, active computers, relays, server version counts
+# and root server CPU, RAM and OS) it also copies the answer value into the summary.
 function Update-RequestContext($outcome, $elapsed, $evaluation, $answer) {{
     if ($null -eq $state.Run) {{ return }
     $run = $state.Run
@@ -629,7 +625,7 @@ function Save-State($value) {{
     [IO.File]::WriteAllText($StateFile, ($value | ConvertTo-Json -Depth 8), $utf8)
     Write-Summary $value
 }
-# Appends one row per request to the CSV log: query number, outcome, CLI exit
+# Appends one row per call to the CSV log (Init, Login, each request and Finish): query number, outcome, CLI exit
 # code, HTTP status, elapsed time and the server's evaluation time.
 function Write-Row($outcome, $cliCode, $httpCode, $elapsed, $evaluation) {{
     [pscustomobject][ordered]@{{
@@ -704,8 +700,8 @@ try {{
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
     [void]$process.Start()
-    # Ask the CLI to write XML natively. Its redirected stdout can be UTF-16
-    # even when the XML declares UTF-8; --outFile avoids that transport conversion.
+    # The CLI writes its XML answer to the --outFile path set above.
+    # The capture uses that file and not the redirected stdout.
     $outTask = $process.StandardOutput.ReadToEndAsync()
     $errTask = $process.StandardError.ReadToEndAsync()
     $process.WaitForExit()
@@ -787,8 +783,8 @@ try {{
     else {{ $outcome = 'Success' }
     # STOP RULES. Permission and query failures are counted and the run goes on,
     # because one bad query should not lose the rest. A 401 stops the run (24002).
-    # Three availability failures in a row stop it (24003). Any success resets
-    # the consecutive count.
+    # Three availability failures in a row stop it (24003). Any outcome other than
+    # an availability failure resets the consecutive count.
     $state.LastOutcome = $outcome
     if ($outcome -eq 'AvailabilityFailure') {{
         $state.AvailabilityFailures++
@@ -848,7 +844,7 @@ endif
 //*     LOGIN TO THE API
 //*
 //*     - The login is run by iem login through cmd.exe. It is not run by PowerShell, and the helper never
-//*       sees the user name or password.
+//*       sees the user name or password. They are placed on the iem command line.
 //*
 //* ====================================================================================================>
 
@@ -870,8 +866,9 @@ endif
 //*       3. If the helper returns a non-zero code the task stops with that code (see EXIT CODES above).
 //*       4. A pause of apiQueryDelaySeconds (a ping) keeps the load on the root server low.
 //*     The comment above each Request line gives its query number (DI-nnn, the number used in the
-//*     diagnostics) and what it asks. The 130 local capture blocks only write fixed text. They never
-//*     run PowerShell or call the API.
+//*     diagnostics) and what it asks. The 118 local capture blocks write fixed text. The 13 local client
+//*     relevance blocks write the answer of client relevance run on this server. None of the 131 runs
+//*     PowerShell or calls the API.
 //*
 //* ====================================================================================================>
 
@@ -1142,12 +1139,6 @@ endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
 
 //*
-//* 		Parse the XML and format things so they are human readable. 
-//*
-
-
-
-//*
 //* 		Some things cannot be retrieved via the API or we want to use client relevance instead.  That can go here.
 //*
 
@@ -1171,6 +1162,8 @@ waithidden cmd.exe /C type __createfile >> "{parameter "generalInfoFileXML"}"
 delete __createfile
 
 //*
+//* 		Parse the XML and format things so they are human readable. 
+//*
 if {(parameter "generateLogFiles" | "0") = "1"}
 delete __appendfile
 delete "{parameter "generalInfoFile"}"
@@ -1178,6 +1171,7 @@ appendfile {concatenation "%0d%0a" of (preceding texts of firsts "<" of followin
 move __appendfile "{parameter "generalInfoFile"}"
 endif
 
+//*
 //* 		Some API calls return data in a different format than the GET query calls above. We grab admin options and fields here and parse the XML responses.
 //*
 
@@ -1347,12 +1341,6 @@ if {exit code of action != 0}
 exit {exit code of action}
 endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
-
-//*
-//* 		Parse the XML and format things so they are human readable. 
-//*
-
-
 
 //*
 //* 		Some things cannot be retrieved via the API or we want to use client relevance instead.  That can go here.
@@ -1576,6 +1564,9 @@ DI_LOCAL_XML_EOF
 waithidden cmd.exe /C type __createfile >> "{parameter "rootServerInfoFileXML"}"
 delete __createfile
 
+//*
+//* 		Parse the XML and format things so they are human readable. 
+//*
 if {(parameter "generateLogFiles" | "0") = "1"}
 delete __appendfile
 delete "{parameter "rootServerInfoFile"}"
@@ -1777,7 +1768,7 @@ if {exit code of action != 0}
 exit {exit code of action}
 endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
-// DI-055  Number of relays that have not reported within the last 1 day
+// DI-055  Number of relays that have not reported within the last 7 days (the answer text still says 1 day)
 waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20relays%20that%20have%20not%20reported%20within%20the%20last%201%20day%3A%20%22%20%26%20number%20of%20bes%20computers%20whose%20(last%20report%20time%20of%20it%20%3C%20(now%20-%20(10080%20*%20minute))%20and%20relay%20server%20flag%20of%20it)%20as%20string" -Capture "{parameter "relayServerInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 55 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
@@ -2641,7 +2632,7 @@ createfile until DI_LOCAL_XML_EOF
 DI_LOCAL_XML_EOF
 waithidden cmd.exe /C type __createfile >> "{parameter "clientSettingsInfoFileXML"}"
 delete __createfile
-// DI-088  Settings in use on non-relay computers (_BESClient) with how many use each. Archive manager, action manager, EMsg, secure registration and password settings are excluded
+// DI-088  Settings in use on non-relay computers (_BESClient) with how many use each. Archive manager, action manager, EMsg and secure registration settings are excluded. Password settings are not filtered by name
 waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "(substrings%20separated%20by%20%22%7C%22%20of%20%28%28%28item%200%20of%20it%29%20as%20string%29%20%26%20%22%7C%22%20%26%20%28item%201%20of%20it%20as%20string%29%29%29%20of%20%28%28it%2Cmultiplicity%20of%20it%29%20of%20unique%20values%20of%28%28name%20of%20it%20%7C%20%22No-Name-Err-Trap%22%29%20%26%22%20%7C%20%22%26%20%28value%20of%20it%20%7C%20%22No-Val-Err-Trap%22%29%29%20of%20client%20settings%20whose%20%28%28name%20of%20it%20as%20lowercase%20Starts%20with%28%22_BESClient%22as%20lowercase%29%29%20AND%20%28NOT%20%28name%20of%20it%20as%20lowercase%20starts%20with%20%28%22_BESClient_ArchiveManager%22%29%20as%20lowercase%29%20AND%20%28NOT%20%28name%20of%20it%20as%20lowercase%20starts%20with%20%28%22_BESClient_ActionManager%22%29%20as%20lowercase%29%29%20AND%20%28NOT%20%28name%20of%20it%20as%20lowercase%20starts%20with%20%28%22_BESClient_EMsg%22%29%20as%20lowercase%29%29%20AND%20%28NOT%20%28name%20of%20it%20as%20lowercase%20starts%20with%20%28%22_BESClient_SecureRegistration%22%29%20as%20lowercase%29%29%20AND%20%28NOT%20%28name%20of%20it%20as%20lowercase%20starts%20with%20%28%22_BESRelay_Diagnostics_Password%20%22%29%20as%20lowercase%29%29%20%29%29%20of%20bes%20computers%20whose%28NOT%20relay%20server%20flag%20of%20it))" -Capture "{parameter "clientSettingsInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 88 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
@@ -3348,7 +3339,7 @@ if {exit code of action != 0}
 exit {exit code of action}
 endif
 waithidden cmd.exe /C ping -n {(parameter "apiQueryDelaySeconds" as integer) + 1} 127.0.0.1
-// DI-114  Number of Operators Not Logged for One Month
+// DI-114  Number of operators who logged in within the last 4 weeks (the answer text says Not Logged for One Month)
 waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Request -Resource query -EncodedRelevance "%22Number%20of%20Operators%20Not%20Logged%20for%20One%20Month%3A%20%22%20%26%20number%20of%20bes%20users%20whose%20%28exists%20last%20login%20time%20of%20it%20AND%20%28now%20-%20last%20login%20time%20of%20it%20%3C%204%20%2A%20week%29%29%20as%20string" -Capture "{parameter "operatorInfoFileXML"}" -IemPath "{parameter "cliFolder" & "\iem.exe"}" -QueryNumber 114 -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 if {exit code of action != 0}
 exit {exit code of action}
@@ -4677,13 +4668,14 @@ endif
 
 //* ====================================================================================================>
 //*
-//*     CLEAN UP - REMOVE XML FILES
+//*     CLEAN UP - XML FILES ARE KEPT
 //*
 //* ====================================================================================================>
 
 
 //*
-//*		Uncomment this out if you need to trouebleshoot and want the keep the files around
+//*		The command below is commented out and does not run. The XML captures stay on disk.
+//*		If the leading // is removed it would match only the top folder, not the section subfolders.
 //*
 
 // waithidden cmd.exe /C del -f {parameter "deploymentInfoResultsFolder" & "\*.xml"}

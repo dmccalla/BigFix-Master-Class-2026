@@ -64,7 +64,7 @@
 </script> </DIV>]]></Description>
 		<Relevance> (if exists property "in proxy agent context" then ( not in proxy agent context ) else true )</Relevance>
 		<Relevance>/* NOT THE ROOT SERVER OR A RELAY SERVER */ (not exists main gather service and not exists relay service)</Relevance>
-		<Relevance><![CDATA[/* COMMAND POLLING IS NOT ENABLED */ (exists values whose (it != "1") of settings "_BESClient_Comm_CommandPollEnable" of client)  OR /* APPROPRIATE COMMAND POLLING INTERVAL IS NOT SET */  (if (exists values whose (it != "") of settings "_BESClient_Comm_CommandPollIntervalSeconds" of client) and (exists evaluationcycle of client) then (((value of setting "_BESClient_Comm_CommandPollIntervalSeconds" of client as integer) <= ((average of evaluationcycle of client as integer / 1000) as integer)) or ((((value of setting "_BESClient_Comm_CommandPollIntervalSeconds" of client as integer) - ((average of evaluationcycle of client as integer / 1000) as integer)) > 600) and ((value of setting "_BESClient_Comm_CommandPollIntervalSeconds" of client as integer) > 1200))) else false)]]></Relevance>
+		<Relevance><![CDATA[/* COMMAND POLLING IS SET TO A VALUE OTHER THAN 1 (AN ABSENT SETTING DOES NOT MATCH) */ (exists values whose (it != "1") of settings "_BESClient_Comm_CommandPollEnable" of client)  OR /* A COMMAND POLLING INTERVAL IS SET AND IS TOO SHORT OR TOO LONG FOR THE AVERAGE EVALUATION TIME (AN UNSET INTERVAL DOES NOT MATCH) */  (if (exists values whose (it != "") of settings "_BESClient_Comm_CommandPollIntervalSeconds" of client) and (exists evaluationcycle of client) then (((value of setting "_BESClient_Comm_CommandPollIntervalSeconds" of client as integer) <= ((average of evaluationcycle of client as integer / 1000) as integer)) or ((((value of setting "_BESClient_Comm_CommandPollIntervalSeconds" of client as integer) - ((average of evaluationcycle of client as integer / 1000) as integer)) > 600) and ((value of setting "_BESClient_Comm_CommandPollIntervalSeconds" of client as integer) > 1200))) else false)]]></Relevance>
 		<Category>BigFix Master Class</Category>
 		<DownloadSize>0</DownloadSize>
 		<Source>HCL BigFix AVP and Professional Services</Source>
@@ -87,8 +87,8 @@
 			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell"><![CDATA[//* Enable command polling
 setting "_BESClient_Comm_CommandPollEnable"="1" on "{parameter "action issue date" of action}" for client
 
-//* If the average client loop is less than 10 minutes then set the client loop to 20 mintues, otherwise
-//* set command polling to a value in seconds that is the average client looop + 10 minutes (600 seconds)
+//* If the average client loop is 10 minutes or less, set the command polling interval to 20 minutes (1200 seconds).
+//* Otherwise set the command polling interval to the average client loop plus 10 minutes (600 seconds).
 if {((average of evaluationcycle of client as integer / 1000) + 600) > 1200}
 	setting "_BESClient_Comm_CommandPollIntervalSeconds"="{(average of evaluationcycle of client as integer / 1000) + 600}" on "{now}" for client
 else 

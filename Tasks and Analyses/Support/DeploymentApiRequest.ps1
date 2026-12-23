@@ -10,8 +10,7 @@
 # remember anything between the 185 separate requests this task makes. Without
 # those four things the task cannot tell a failed request from an empty answer.
 # It would keep sending requests to a server that is refusing the login or is
-# down, and the capture could look complete when it is not. Before this helper
-# each query was a single cmd.exe line with no check of the result.
+# down, and the capture could look complete when it is not.
 #
 # WHAT IT DOES NOT DO
 # - It makes no network connection of its own. It only starts the local IEM CLI
@@ -133,7 +132,7 @@ function Format-Known($value) {
     if ($null -eq $value -or [string]::IsNullOrWhiteSpace([string]$value)) { return 'Unavailable' }
     return [string]$value
 }
-# Turns milliseconds into hh:mm:ss text for the summary.
+# Turns milliseconds into elapsed time text for the summary. The format is the TimeSpan constant format.
 function Format-Duration($milliseconds) {
     return [TimeSpan]::FromMilliseconds([Math]::Max(0, [double]$milliseconds)).ToString('c')
 }
@@ -149,10 +148,10 @@ function Convert-EvaluationMs($value) {
     return $number
 }
 # RUN RECORD. Created once at Init. Holds the start time, the sections the
-# operator selected, how many requests are planned, and the SHA-256 of this
-# script and of the query list so a reviewer can tie a run to the exact code.
+# operator selected, how many requests are planned, the SHA-256 of this script
+# (computed at run time) and a fixed SHA-256 of the query list (stored in this script and checked by a test).
 function New-RunContext {
-    # Counts are verified against the unchanged task requests by offline contracts.
+    # Requests in each section. General is 30 here. The 2 Admin Tool resource requests (DI-027 and DI-028) are added below.
     $counts = [ordered]@{ General = 30; Root = 8; Relays = 25; RelayAffiliation = 3; Clients = 21; ClientSettings = 18; Operators = 19; Content = 28; Properties = 12; Actions = 19 }
     $selected = @()
     foreach ($item in $SelectedSections.Split(';')) {
@@ -187,9 +186,10 @@ function New-RunContext {
     }
 }
 # After every request: adds its timing and outcome to the run totals and the
-# per-section totals, keeps the 10 slowest requests and the first 20 failures,
-# and copies a few aggregate counts (computers, relays, server version) into
-# the summary. Only query numbers are kept, never capture names or answers.
+# per-section totals, and keeps the 10 slowest requests and the first 20 failures.
+# Those two lists keep the query number, section, resource, outcome and timings. They never keep the capture name or the answer.
+# For eight labelled queries (computers, active computers, relays, server version counts
+# and root server CPU, RAM and OS) it also copies the answer value into the summary.
 function Update-RequestContext($outcome, $elapsed, $evaluation, $answer) {
     if ($null -eq $state.Run) { return }
     $run = $state.Run
@@ -318,7 +318,7 @@ function Save-State($value) {
     [IO.File]::WriteAllText($StateFile, ($value | ConvertTo-Json -Depth 8), $utf8)
     Write-Summary $value
 }
-# Appends one row per request to the CSV log: query number, outcome, CLI exit
+# Appends one row per call to the CSV log (Init, Login, each request and Finish): query number, outcome, CLI exit
 # code, HTTP status, elapsed time and the server's evaluation time.
 function Write-Row($outcome, $cliCode, $httpCode, $elapsed, $evaluation) {
     [pscustomobject][ordered]@{
@@ -393,8 +393,8 @@ try {
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
     [void]$process.Start()
-    # Ask the CLI to write XML natively. Its redirected stdout can be UTF-16
-    # even when the XML declares UTF-8; --outFile avoids that transport conversion.
+    # The CLI writes its XML answer to the --outFile path set above.
+    # The capture uses that file and not the redirected stdout.
     $outTask = $process.StandardOutput.ReadToEndAsync()
     $errTask = $process.StandardError.ReadToEndAsync()
     $process.WaitForExit()
@@ -476,8 +476,8 @@ try {
     else { $outcome = 'Success' }
     # STOP RULES. Permission and query failures are counted and the run goes on,
     # because one bad query should not lose the rest. A 401 stops the run (24002).
-    # Three availability failures in a row stop it (24003). Any success resets
-    # the consecutive count.
+    # Three availability failures in a row stop it (24003). Any outcome other than
+    # an availability failure resets the consecutive count.
     $state.LastOutcome = $outcome
     if ($outcome -eq 'AvailabilityFailure') {
         $state.AvailabilityFailures++

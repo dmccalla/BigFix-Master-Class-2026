@@ -5,6 +5,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Code comments in every task, analysis and helper script were checked
+  against the code and corrected. Pauses, defaults, task names and the
+  restore behavior are described as the code now works.
+
 - FillDB Performance logging: an older cleanup action can no longer act on
   a later capture. Each enable writes its own action ID to
   `__FillDB_Perf_Logs_Capture_ID` and the cleanup action it creates requires

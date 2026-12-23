@@ -92,12 +92,12 @@
 				<Link>here</Link>
 				<PostLink><![CDATA[ to set the BES Client to use <B>very high</B> CPU usage (&lt; 20%).]]></PostLink>
 			</Description>
-			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell">// Set CPU useage to 20% of a single core. 
-// On an 4-core machine: The total system impact drops to roughly 5% total CPU.
-// On an 8-core machine: The total system impact drops to roughly 2.5% total CPU.
+			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell">// Set CPU usage to 20% of a single core. WorkIdle 100 and SleepIdle 400 give that share.
+// On a 4-core machine the total system impact is roughly 5% total CPU.
+// On an 8-core machine the total system impact is roughly 2.5% total CPU.
 
-// Note that BigFix 11.0.7 will offer a new setting to handle updating CPU use on multi-core sytems.
-// No firm details on that just yet.
+// BigFix 11.0.7 and later also has the setting _BESClient_Resource_ScaleWorkTimeWithCPUCores.
+// The task BigFix Master Class -- Enable Client CPU Multicore Scaling (2.0) sets it.
 continue if {not locked of action lock state} 
 
 setting "_BESClient_Resource_WorkIdle"="100" on "{parameter "action issue date" of action}" for client

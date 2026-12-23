@@ -7,7 +7,7 @@
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
 # query_properties.ps1
-# Reads Client Performance XML and writes loop, Top 10, and UDP CSV files.
+# Reads Client Performance XML, or captures it over the API in batches, and writes loop, Top 10, and UDP CSV files.
 # Queries each analysis once and summarizes Top 10 rows in one pass.
 param(
     [Alias("LoopInputXml")]
@@ -272,7 +272,7 @@ function BuildUdpFromAnswers($Answers, $OutputPath) {
     }
 }
 
-# Query all analysis properties at once and keep the existing CSV result format.
+# Build the relevance that returns the property descriptors of one analysis.
 function AnalysisRelevance($Site, $AnalysisId) {
     '("Analysis Name=" & name of source analysis of it & " | Display Name=" & display name of it & " | Name=" & name of it & " | Source Name=" & source name of it & " | Source ID=" & (source id of it as string)) of bes properties whose (name of site of source analysis of it = "' + $Site + '" and id of source analysis of it = ' + $AnalysisId + ')'
 }
@@ -642,7 +642,7 @@ $analysisError = New-Object 'System.Collections.Generic.Dictionary[string,string
 foreach ($c in $candidates) {
     if (-not $c.NeedsLookup) { continue }
     if ($c.IsActionSiteProperty -and $actionSitePropertyNames.ContainsKey("$($c.AnalysisId)")) { continue }
-    # The first pipe follows the numeric source ID.
+    # The key is the analysis ID, a pipe, then the site name. The first pipe ends the numeric ID.
     $key = "$($c.AnalysisId)|$($c.Site)"
     if ($analysisIndex.ContainsKey($key) -or $analysisError.ContainsKey($key)) { continue }
     try {
@@ -744,6 +744,6 @@ $parse = @($candidates | Where-Object { $_.Status -eq "PARSE FAILED" }).Count
 Log "Query run finished. OK=$ok; No Results=$none; Errors=$err; Parse Failed=$parse"
 Log "Top10 Result CSV: $OutputTop10Csv"
 
-# Exit 2 when some rows cannot be resolved. The CSV is still written.
+# Exit 2 when a lookup fails or cannot be parsed. Rows with no results do not change the exit code. The CSV is still written.
 if ($err -gt 0 -or $parse -gt 0) { exit 2 }
 exit 0

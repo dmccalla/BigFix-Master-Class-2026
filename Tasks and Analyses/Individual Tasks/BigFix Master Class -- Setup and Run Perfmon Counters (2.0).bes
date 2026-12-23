@@ -117,7 +117,8 @@ function hcToggle(){var n=document.getElementById('hcNotes'),g=document.getEleme
 //*     
 //*     DESCRIPTION AND NOTES
 //*
-//*     - This task will setup and run a perfmon counter set (refer to the MXTooklit for more info)
+//*     - This task sets up and starts the BFPerf Perfmon counter set.
+//*     - It samples every 60 seconds for 1440 samples, which is 24 hours.
 //*
 //* ====================================================================================================>
 
@@ -125,12 +126,11 @@ function hcToggle(){var n=document.getElementById('hcNotes'),g=document.getEleme
 //*
 //*     SET SOME PARAMETERS
 //*
-//*     - These parameters can be used to control the location and naming of the various health check files 
-//*     and folders. 
+//*     - These parameters set the location and names of the collection folders and files.
 //*
-//*     - Ideally, the only thing that would be changed here would be the driveLetter.  Be careful about
-//*     adjusting anything else.  Add more parameters for more folders. Do not declare any hardcoded
-//*		parameters.  
+//*     - driveLetter is the drive that holds BESClient.exe. It falls back to C: when BESClient.exe has no registered app path.
+//*
+//*     - Build the folder paths from these parameters.
 //*
 //* ====================================================================================================>
 

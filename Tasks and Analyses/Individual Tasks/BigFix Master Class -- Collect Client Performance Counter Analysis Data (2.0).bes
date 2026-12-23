@@ -217,23 +217,21 @@ waithidden cmd.exe /C mkdir {parameter "loopResultsBackupFolder"}
 waithidden cmd.exe /C xcopy "{parameter "loopResultsFolder"}" "{parameter "loopResultsBackupFolder"}" /E /Y
 endif
 
-// Clean up any existing data to start fresh
+// Delete the Client_Loop results folder and the Tools folder so the run starts clean.
 waithidden cmd.exe /C rd /s /q "{parameter "loopResultsFolder"}"
 waithidden cmd.exe /C rd /s /q "{parameter "toolsFolder"}"
 
-// Buld out the directory structure
+// Build out the directory structure
 waithidden cmd.exe /C mkdir "{parameter "rootFolder"}"
 waithidden cmd.exe /C mkdir "{parameter "loopResultsFolder"}"
 waithidden cmd.exe /C mkdir "{parameter "loopScriptsFolder"}"
 
-// Loing to the API
+// Log in to the API with the iem CLI. The user name and password come from the task form and are placed on this command line.
 waithidden cmd.exe /C ""{parameter "cliFolder" & "\iem"}" login -q --server=https://{if ((parameter "rootServerName") != "") then (parameter "rootServerName") else (host name of root server)}:{parameter "apiPort"} --user="{parameter "apiUsername"}" --password="{parameter "apiPassword"}" --masthead="{preceding text of last "\" of pathname of data folder of client & "\actionsite.afxm"}""
 
-// Loop Times
-// UDP Notification
-// Top 10 Evals
+// The script below captures loop times, UDP notification data and Top 10 evaluation times.
 
-// Build out the powershell script to do the data manipulation
+// Write the PowerShell script that queries the REST API in batches and builds the loop, UDP and Top 10 files.
 delete "{parameter "loopScriptsFolder" & "\query_properties.ps1"}"
 delete "query_properties.ps1"
 delete __createfile
@@ -248,7 +246,7 @@ createfile until __END__
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
 # query_properties.ps1
-# Reads Client Performance XML and writes loop, Top 10, and UDP CSV files.
+# Reads Client Performance XML, or captures it over the API in batches, and writes loop, Top 10, and UDP CSV files.
 # Queries each analysis once and summarizes Top 10 rows in one pass.
 param(
     [Alias("LoopInputXml")]
@@ -513,7 +511,7 @@ function BuildUdpFromAnswers($Answers, $OutputPath) {{
     }
 }
 
-# Query all analysis properties at once and keep the existing CSV result format.
+# Build the relevance that returns the property descriptors of one analysis.
 function AnalysisRelevance($Site, $AnalysisId) {{
     '("Analysis Name=" & name of source analysis of it & " | Display Name=" & display name of it & " | Name=" & name of it & " | Source Name=" & source name of it & " | Source ID=" & (source id of it as string)) of bes properties whose (name of site of source analysis of it = "' + $Site + '" and id of source analysis of it = ' + $AnalysisId + ')'
 }
@@ -883,7 +881,7 @@ $analysisError = New-Object 'System.Collections.Generic.Dictionary[string,string
 foreach ($c in $candidates) {{
     if (-not $c.NeedsLookup) {{ continue }
     if ($c.IsActionSiteProperty -and $actionSitePropertyNames.ContainsKey("$($c.AnalysisId)")) {{ continue }
-    # The first pipe follows the numeric source ID.
+    # The key is the analysis ID, a pipe, then the site name. The first pipe ends the numeric ID.
     $key = "$($c.AnalysisId)|$($c.Site)"
     if ($analysisIndex.ContainsKey($key) -or $analysisError.ContainsKey($key)) {{ continue }
     try {{
@@ -985,7 +983,7 @@ $parse = @($candidates | Where-Object {{ $_.Status -eq "PARSE FAILED" }).Count
 Log "Query run finished. OK=$ok; No Results=$none; Errors=$err; Parse Failed=$parse"
 Log "Top10 Result CSV: $OutputTop10Csv"
 
-# Exit 2 when some rows cannot be resolved. The CSV is still written.
+# Exit 2 when a lookup fails or cannot be parsed. Rows with no results do not change the exit code. The CSV is still written.
 if ($err -gt 0 -or $parse -gt 0) {{ exit 2 }
 exit 0
 __END__
@@ -998,7 +996,7 @@ continue if {exit code of action = 0 OR exit code of action = 2}
 // PowerShell capture creates the XML files.
 if {(parameter "generateLogFiles" | "0") = "1"}
 delete __appendfile
-// Loop CSV is written by query_properties.ps1 with real CSV escaping.
+// The loop CSV is always written by query_properties.ps1 through its -OutputLoopCsv argument. This block only writes the Top 10 and UDP files.
 
 delete __appendfile
 delete "{parameter "top10File"}"
@@ -1013,11 +1011,12 @@ appendfile {concatenation "%0d%0a" of (preceding texts of firsts "<" of followin
 move __appendfile "{parameter "udpFile"}"
 endif
 
-// DO NOT REMOVE THIS NEXT COMMAND!!
+// Delete the helper script after it runs. The script has no stored credentials. They are passed on its command line.
 delete "{parameter "loopScriptsFolder" & "\query_properties.ps1"}"
 
 //*
-//*		Comment this out if you don't need to trouebleshoot and want the files cleared out.
+//*		The two commands below are commented out and do not run. If the leading // is removed, they delete the XML captures and the helper scripts.
+//*		Leave them commented while troubleshooting.
 //*
 
 //waithidden cmd.exe /C del -f {parameter "loopResultsFolder" & "\*.xml"}

@@ -85,7 +85,7 @@
 				<Link>here</Link>
 				<PostLink> to deploy this action.</PostLink>
 			</Description>
-			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell"><![CDATA[// If the number of cores are greater than 10, then set the value to 100, else  calculate the value as ((# of cores) * 10)
+			<ActionScript MIMEType="application/x-Fixlet-Windows-Shell"><![CDATA[// WorkIdle is 10 for each CPU core, or 100 when there are more than 10 cores. SleepIdle is 480.
 setting "_BESClient_Resource_WorkIdle"="{if ((sum of cores of cpupackage as floating point) > 10) then "100" else  (((sum of cores of cpupackage as floating point) * 10) as integer as string)}" on "{parameter "action issue date" of action}" for client 
 setting "_BESClient_Resource_SleepIdle"="480" on "{parameter "action issue date" of action}" for client 
 ]]></ActionScript>

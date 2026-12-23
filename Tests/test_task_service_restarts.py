@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from Utilities.service_transition_commands import service_command
+from Utilities.service_transition_commands import api_step_command, service_command
 
 HERE = Path(__file__).resolve()
 SITE = next(
@@ -39,6 +39,15 @@ def _next_nonblank(lines: list[str], index: int) -> str:
         if line.strip():
             return line
     return ""
+
+
+def _next_command(lines: list[str], index: int) -> int:
+    """Index of the next line that is not blank and not a comment."""
+    for position in range(index + 1, len(lines)):
+        text = lines[position].strip()
+        if text and not text.startswith("//"):
+            return position
+    return len(lines)
 
 
 @pytest.mark.parametrize("path", TASKS, ids=lambda p: p.name[-60:])
@@ -71,7 +80,75 @@ def test_the_disable_action_post_fails_loudly(path: Path) -> None:
     lines = _lines(path)
     for i, line in enumerate(lines):
         if "curl" in line and "-X POST" in line:
-            assert line.rstrip().endswith("--fail"), line.strip()[:120]
-            assert GATE.match(_next_nonblank(lines, i)), (
-                f"no failure check after: {line.strip()[:100]}"
-            )
+            assert "--fail" in line, line.strip()[:120]
+            if line.lstrip().startswith("runhidden "):
+                # Since 12-21-2026 the Windows post runs in the background. A
+                # step waits up to 5 minutes for its result, then the check.
+                waiter = _next_command(lines, i)
+                assert "$HCStep='post';" in lines[waiter], line.strip()[:100]
+                assert GATE.match(lines[_next_command(lines, waiter)]), (
+                    f"no failure check after: {line.strip()[:100]}"
+                )
+            else:
+                # Linux: curl ends the post itself after 5 minutes.
+                assert line.rstrip().endswith("--fail"), line.strip()[:120]
+                assert "--max-time 300" in line, line.strip()[:120]
+                assert GATE.match(_next_nonblank(lines, i)), (
+                    f"no failure check after: {line.strip()[:100]}"
+                )
+
+
+API_STEP = re.compile(r"\$HCStep='(probe|login|post)'; \$(?:HCUrl|HCOutFile)='([^']*)';")
+
+
+@pytest.mark.parametrize("path", TASKS, ids=lambda p: p.name[-60:])
+def test_api_steps_match_the_shipped_body_and_are_checked(path: Path) -> None:
+    """Each probe, login and post wait is the current API step body.
+
+    Added 12-21-2026 with the limits approved then: 15 minutes for the
+    Root Server API, 5 minutes each for the login and the post.
+    """
+    lines = _lines(path)
+    for i, line in enumerate(lines):
+        # Some tasks store ActionScript as escaped XML text, not CDATA.
+        if "&lt;" in line:
+            line = line.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        step = API_STEP.search(line)
+        if not step:
+            continue
+        assert line.strip() == api_step_command(*step.groups()), (path.name, i + 1)
+        assert GATE.match(lines[_next_command(lines, i)]), (path.name, i + 1)
+
+
+@pytest.mark.parametrize("path", TASKS, ids=lambda p: p.name[-60:])
+def test_every_cleanup_post_waits_for_the_api_first(path: Path) -> None:
+    """A login or Windows post runs only after the API probe passed."""
+    lines = _lines(path)
+    probed = False
+    for line in lines:
+        text = line.strip()
+        if "$HCStep='probe';" in text:
+            probed = True
+        elif text.startswith("runhidden cmd.exe"):
+            assert probed, (path.name, text[:80])
+            step = "login" if " login -q " in text else "post"
+            if step == "post":
+                probed = False
+            assert "__HC_STEP_OK__" in text and "__HC_STEP_FAILED__" in text
+            assert f"HC_api_{step}.txt" in text
+
+
+def test_inline_api_steps_fit_windows_command_lines() -> None:
+    for step in ("probe", "login", "post"):
+        assert len(api_step_command(step, "x" * 200)) < 8191
+
+
+@pytest.mark.parametrize("path", TASKS, ids=lambda p: p.name[-60:])
+def test_no_task_logs_every_action_line(path: Path) -> None:
+    """action log all writes each substituted line to the Client log.
+
+    That includes the API password. Decision of 12-21-2026: use it only while
+    troubleshooting and remove it before the task ships.
+    """
+    for line in _lines(path):
+        assert "action log all" not in line.lower(), path.name

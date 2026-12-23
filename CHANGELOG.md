@@ -5,6 +5,75 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- FillDB performance logging now follows the reset design of 12-22-2026.
+  It replaces the restore design of 12-21-2026. A lab run on 12-21-2026
+  found that a second WARNING could turn off a server's own logging.
+  - The Enable saves the logging settings it finds and opens a capture. A
+    repeated Enable in the same capture keeps the saved copy. A new capture
+    replaces the saved copy only when the current settings differ from
+    factory defaults.
+  - The scheduled reset and the POST HEALTH CHECK ONLY task share one reset.
+    It returns logging to factory defaults: EnablePerformanceLogging as a
+    DWORD of 1, an empty PerformanceDataPath and a 100 MB
+    PerfLogFileSizeLimit. It closes the capture and keeps the saved copy. It
+    restarts FillDB only if a logging setting must change or an earlier
+    reset did not finish its restart.
+  - The POST HEALTH CHECK ONLY task can run during a capture. It ends the
+    capture, so the scheduled reset makes no further change.
+  - A reset that wrote the settings but did not finish its restart leaves
+    the capture open. The next reset completes and verifies the restart
+    before it closes the capture.
+  - The reset writes a Reset_Record client setting with the time, the
+    capture it closed and the settings that were custom.
+  - The WARNING fixlet is renamed "Restore Custom FillDB Performance Logging
+    Settings". It writes the saved custom settings back. It is relevant only
+    when the saved settings were custom, no capture is open and a restore
+    would change the current settings. Run it only at the customer's
+    request.
+  - The POST HEALTH CHECK ONLY task is renamed "Reset FillDB Performance
+    Logging to Factory Defaults". The file name is unchanged.
+  - The scheduled reset title says "MAY RESTART BES FILLDB SERVICE".
+  - Enable FillDB Performance Logging is relevant again after a reset.
+    Before, the factory values hid it, so a second collection could not
+    start. An empty or missing PerformanceDataPath now counts as logging not
+    set.
+  - Task descriptions, prompts, notices and READMEs say reset to factory
+    defaults or restore custom settings, as each task does.
+
+- The FillDB performance logging tasks now save each registry value's type
+  with its value. Restore Custom writes the value back with that type, REG_SZ or REG_DWORD. Before, a fixed type
+  was written, so a value could come back with a different type.
+  - A repeated enable keeps the first saved value and type.
+  - The enable stops before any change, with exit code 24015, when a value
+    it manages has another registry type.
+  - Restore Custom stops before any change, with exit code 24016, when a
+    saved value has no saved type. The type is not guessed.
+  - The Enable FillDB Performance Logging task writes
+    EnablePerformanceLogging as a DWORD. Before, it wrote the string 1.
+
+- Upgrading from an earlier release now has a required order.
+  Complete all captures started with the previous collection tasks before
+  importing this update. Verify that their logging settings have been
+  restored and that their scheduled cleanup actions can no longer change
+  those settings.
+  1. Complete the earlier captures and verify their logging settings.
+  2. Identify and stop any remaining older Disable actions that could affect
+     those computers.
+  3. Then import the new tasks and start new captures.
+  - Affected releases: v2.0, v2.1 and v2.2. They saved the FillDB performance
+    settings under another name.
+
+- The FillDB performance Enable and POST HEALTH CHECK ONLY tasks check for
+  an earlier capture before changing logging settings or stopping the
+  affected service. They stop with exit code 24017 when the earlier saved
+  records remain, no newer capture has started for that service, and the
+  earlier release's checks show logging still on. The log names the
+  records, which remain unchanged.
+  - The check does not find every unfinished capture. Logging that was
+    turned off does not prove the settings were restored.
+  - The check cannot see an earlier Disable action that is still open.
+    The upgrade steps apply even when 24017 does not appear.
+
 - Code comments in every task, analysis and helper script were checked
   against the code and corrected. Pauses, defaults, task names and the
   restore behavior are described as the code now works.
@@ -15,8 +84,25 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
   that ID. Before this, a second enable within a day could restart FillDB
   twice and leave saved-value markers behind. Found in the lab.
 
-- Service restarts: a stop or start request now has 30 seconds to show as
-  pending before the task treats it as a failure.
+- FillDB restarts: the FillDB Performance tasks now wait up to 60 minutes for
+  FillDB to stop and up to 60 minutes for it to start. A start request that
+  leaves FillDB stopped for 30 seconds is made once more. FillDB counts as
+  started once the same process has run for 10 seconds. A retry never resets
+  the limit, and the task never kills the service. The limits are Health
+  Check policy, not values from the product documentation.
+
+- Enable FillDB Performance Logging now waits up to 15 minutes for the Root
+  Server API to answer before it logs in. The login and the post each have 5
+  minutes. A login or post still running at the limit is ended.
+
+- A failed restart, login or post now ends the action as Failed with its own
+  exit code: 24010 (service not seen stopped), 24011 (service not seen
+  running), 24012 (Windows error or service not found), 24001 (login), 24013
+  (Root Server API did not answer) and 24014 (creation of the cleanup action
+  could not be confirmed). Each failure is written to
+  C:\ProgramData\MasterClassWorkbench\ServiceTransitions.log on the server, with the
+  elapsed time and the last service state seen. Passwords are never written
+  there.
 
 - The FillDB Performance WARNING fixlet writes its closing note under C:,
   where the enable task keeps the logs. It used the server install drive,
@@ -33,9 +119,11 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
   before the collection. The enable task saves each value it changes, once.
   Cleanup restores each saved value and removes a value that did not exist
   before. The saved settings use the same names as the BigFix Platform
-  Health Check, for example `__FillDB_Perf_Logs_Path_Original`. Logging
-  enabled with an earlier version of the task is ended with the WARNING
-  fixlet.
+  Health Check, for example `__FillDB_Perf_Logs_Path_Original`. Some
+  earlier versions saved logging settings under different names. Complete
+  any capture started with an earlier version using the same task versions
+  that started it before importing this update. Follow the upgrade steps
+  above.
 - The enable task now fails when the Root Server could not create its
   scheduled cleanup action. Before, the action reported Completed with
   logging on and no cleanup scheduled. End the logging with the WARNING

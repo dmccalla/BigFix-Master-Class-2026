@@ -20,6 +20,8 @@ from defusedxml import ElementTree as ET
 from Utilities.service_transition_commands import powershell_body
 
 POWERSHELL = shutil.which("powershell.exe") or shutil.which("pwsh")
+EXIT = "exit $script:HCExitCode;"
+LIMIT = 3600
 pytestmark = pytest.mark.skipif(not POWERSHELL, reason="PowerShell is required")
 
 HARNESS = r"""
@@ -46,6 +48,8 @@ $script:fake | Add-Member ScriptMethod Refresh {
 $script:fake | Add-Member ScriptMethod Start {
     $script:starts++;
     if ($scenario.failStart) { throw 'Synthetic start rejected' };
+    # ignoreStarts: Windows accepts the request but the service stays Stopped.
+    if ($script:starts -le [int]$scenario.ignoreStarts) { return };
     if ($this.Status -eq 'StopPending') { throw 'Started before shutdown completed' };
     $this.Status = 'StartPending';
     $script:startAt = $script:virtualSeconds + [int]$scenario.startAfter;
@@ -66,6 +70,12 @@ function Stop-Service {
     };
     if ($scenario.failAfterStop) { throw 'Synthetic error after stop accepted' };
 };
+function Get-CimInstance {
+    param($ClassName, $Filter);
+    # pidChangeAt: the service process is replaced, as a crash and restart would.
+    $id = if ($scenario.pidChangeAt -and $script:virtualSeconds -ge [int]$scenario.pidChangeAt) { 2000 } else { 1000 };
+    [pscustomobject]@{ProcessId=$id};
+};
 function Start-Sleep {
     param([int]$Seconds);
     $script:virtualSeconds += $Seconds;
@@ -78,16 +88,10 @@ function New-TestClock {
     };
     return $watch;
 };
-$ok = $false;
-$failure = '';
-try {
-    & { __BODY__ };
-    $ok = $true;
-} catch {
-    $failure = $_.Exception.Message;
-};
+$script:HCResultCode = -1;
+& { __BODY__ };
 $result = [pscustomobject]@{
-    ok=$ok; error=$failure; state=$script:fake.Status;
+    code=$script:HCResultCode; state=$script:fake.Status;
     starts=$script:starts; stops=$script:stops; seconds=$script:virtualSeconds;
 };
 Write-Output ('__HC_RESULT__' + ($result | ConvertTo-Json -Compress));
@@ -97,7 +101,13 @@ Write-Output ('__HC_RESULT__' + ($result | ConvertTo-Json -Compress));
 def run_transition(
     tmp_path: Path, target: str, *, shipped_body: str | None = None, **scenario
 ):
-    values = {"initial": "Running", "stopAfter": 0, "startAfter": 0, **scenario}
+    values = {
+        "initial": "Running",
+        "stopAfter": 0,
+        "startAfter": 0,
+        "ignoreStarts": 0,
+        **scenario,
+    }
     log = tmp_path / "ServiceTransitions.log"
     ps_log = str(log).replace("'", "''")
     scenario_json = json.dumps(values).replace("'", "''")
@@ -105,6 +115,10 @@ def run_transition(
     # Substitute only the monotonic clock. All transition and recovery code is
     # the exact production body; fake Start-Sleep advances virtual time.
     body = body.replace("[Diagnostics.Stopwatch]::StartNew()", "(New-TestClock)")
+    # The body ends the process with its exit code. Keep the code instead, so
+    # the harness can report the fake service afterwards.
+    assert body.count(EXIT) == 1
+    body = body.replace(EXIT, "$script:HCResultCode = $script:HCExitCode;")
     source = (
         f"$scenario = '{scenario_json}' | ConvertFrom-Json;\n"
         f"$LogPath = '{ps_log}';\n" + HARNESS.replace("__BODY__", body)
@@ -124,14 +138,16 @@ def run_transition(
         for line in result.stdout.splitlines()
         if line.startswith("__HC_RESULT__")
     )
-    return json.loads(summary), log.read_text(encoding="utf-8")
+    outcome = json.loads(summary)
+    outcome["ok"] = outcome["code"] == 0
+    return outcome, log.read_text(encoding="utf-8")
 
 
 def test_twenty_two_minute_stop_completes_with_regular_progress(tmp_path):
     result, log = run_transition(tmp_path, "Stopped", stopAfter=22 * 60)
     assert result == {
+        "code": 0,
         "ok": True,
-        "error": "",
         "state": "Stopped",
         "starts": 0,
         "stops": 1,
@@ -146,8 +162,9 @@ def test_start_longer_than_five_minutes_completes(tmp_path):
         tmp_path, "Running", initial="Stopped", startAfter=6 * 60
     )
     assert result["ok"] and result["state"] == "Running"
-    assert result["starts"] == 1 and result["seconds"] == 360
-    assert "Running after 360 seconds" in log
+    # Running at 360 seconds, then 10 seconds on the same process.
+    assert result["starts"] == 1 and result["seconds"] == 370
+    assert "Running after 370 seconds; same process for 10 seconds" in log
 
 
 def test_error_after_stop_waits_for_late_stop_and_restores_running(tmp_path):
@@ -157,27 +174,80 @@ def test_error_after_stop_waits_for_late_stop_and_restores_running(tmp_path):
         stopAfter=22 * 60,
         failAfterStop=True,
     )
-    assert not result["ok"]
+    assert result["code"] == 24012
     assert result["state"] == "Running" and result["starts"] == 1
-    assert result["seconds"] == 1320
-    assert "Synthetic error after stop accepted" in result["error"]
+    assert result["seconds"] == 1330
+    assert "Synthetic error after stop accepted" in log
     assert "Recovery: waiting for the outstanding stop" in log
     assert "FAILED operation; final state=Running" in log
+    assert "FAILED with exit code 24012" in log
 
 
 def test_rejected_stop_fails_without_restarting_running_service(tmp_path):
     result, log = run_transition(tmp_path, "Stopped", failBeforeStop=True)
-    assert not result["ok"] and result["state"] == "Running"
+    assert result["code"] == 24012 and result["state"] == "Running"
     assert result["starts"] == 0
     assert "Synthetic stop rejected" in log
 
 
-def test_unexpected_state_is_a_failure_not_a_success(tmp_path):
+def test_stop_that_never_shows_progress_fails_at_the_limit(tmp_path):
+    # The stop request is accepted but the service keeps reading Running.
+    # There is no early cutoff. The task waits for the whole limit.
     result, log = run_transition(tmp_path, "Stopped", unexpectedRunning=True)
-    assert not result["ok"] and result["state"] == "Running"
-    assert "Expected Stopped or StopPending, found Running" in log
-    # The failure comes only after the 30 second allowance.
-    assert result["seconds"] >= 30
+    assert result["code"] == 24010 and result["state"] == "Running"
+    assert result["seconds"] == LIMIT and result["starts"] == 0
+    assert "Limit of 3600 seconds reached waiting for Stopped" in log
+    assert "last state=Running seen at " in log
+
+
+def test_stop_still_pending_at_the_limit_is_reported_not_restarted(tmp_path):
+    result, log = run_transition(tmp_path, "Stopped", stopAfter=5 * LIMIT)
+    assert result["code"] == 24010 and result["state"] == "StopPending"
+    assert result["seconds"] == LIMIT and result["starts"] == 0
+    assert "The service may stop later. This task will not start it again" in log
+
+
+def test_start_still_pending_at_the_limit_fails(tmp_path):
+    result, log = run_transition(
+        tmp_path, "Running", initial="Stopped", startAfter=5 * LIMIT
+    )
+    assert result["code"] == 24011 and result["state"] == "StartPending"
+    assert result["seconds"] == LIMIT and result["starts"] == 1
+    assert "FAILED with exit code 24011" in log
+
+
+def test_start_ignored_once_is_requested_again_after_30_seconds(tmp_path):
+    result, log = run_transition(tmp_path, "Running", initial="Stopped", ignoreStarts=1)
+    assert result["ok"] and result["state"] == "Running"
+    # Retry at 30 seconds, Running at 31, stable at 41.
+    assert result["starts"] == 2 and result["seconds"] == 41
+    assert "Requesting the start once more" in log
+
+
+def test_start_is_retried_only_once(tmp_path):
+    result, log = run_transition(tmp_path, "Running", initial="Stopped", ignoreStarts=5)
+    assert result["code"] == 24011 and result["state"] == "Stopped"
+    assert result["starts"] == 2 and result["seconds"] == LIMIT
+    assert log.count("Requesting the start once more") == 1
+
+
+def test_running_must_stay_on_one_process_for_ten_seconds(tmp_path):
+    # The process changes 5 seconds after Running, so the 10 seconds restart.
+    result, log = run_transition(tmp_path, "Running", initial="Stopped", pidChangeAt=5)
+    assert result["ok"] and result["seconds"] == 15
+    assert "process=2000" in log
+
+
+def test_recovery_never_waits_past_the_limit(tmp_path):
+    result, log = run_transition(
+        tmp_path,
+        "Stopped",
+        stopAfter=5 * LIMIT,
+        failAfterStop=True,
+    )
+    assert result["code"] == 24012 and result["state"] == "StopPending"
+    assert result["seconds"] == LIMIT and result["starts"] == 0
+    assert "RECOVERY FAILED" in log
 
 
 def test_stop_that_still_reads_running_for_a_moment_is_not_a_failure(tmp_path):
@@ -191,7 +261,7 @@ def test_stop_that_still_reads_running_for_a_moment_is_not_a_failure(tmp_path):
 
 def test_recovery_failure_reports_operator_intervention(tmp_path):
     result, log = run_transition(tmp_path, "Running", initial="Stopped", failStart=True)
-    assert not result["ok"] and result["state"] == "Stopped"
+    assert result["code"] == 24012 and result["state"] == "Stopped"
     assert result["starts"] == 2
     assert "RECOVERY FAILED" in log and "operator intervention required" in log
 
@@ -204,7 +274,7 @@ def test_start_waits_for_an_existing_stop_before_starting(tmp_path):
         stopAfter=22 * 60,
     )
     assert result["ok"] and result["state"] == "Running"
-    assert result["seconds"] == 1320 and result["starts"] == 1
+    assert result["seconds"] == 1330 and result["starts"] == 1
 
 
 @pytest.mark.parametrize("target", ["Stopped", "Running"])
@@ -216,8 +286,9 @@ def test_already_at_target_does_not_request_another_transition(tmp_path, target)
 
 def test_missing_service_fails_clearly(tmp_path):
     result, log = run_transition(tmp_path, "Stopped", missing=True)
-    assert not result["ok"] and "Service not found" in result["error"]
+    assert result["code"] == 24012
     assert "Service not found" in log
+    assert "last state=unknown seen at never" in log
 
 
 def test_service_can_be_resolved_by_display_name(tmp_path):
@@ -262,8 +333,9 @@ def test_actual_direct_and_generated_task_commands_handle_a_late_stop(
         stopAfter=22 * 60,
         failAfterStop=stop_error,
     )
-    assert result["seconds"] == 1320
-    assert result["ok"] is not stop_error
+    # A recovered start adds the 10 second stability check.
+    assert result["seconds"] == (1330 if stop_error else 1320)
+    assert result["code"] == (24012 if stop_error else 0)
     assert result["state"] == ("Running" if stop_error else "Stopped")
     assert "elapsed=1290 seconds" in log
 
@@ -276,6 +348,7 @@ def test_native_powershell_exit_code_preserves_failure_after_recovery(
         "initial": "Running",
         "stopAfter": 1320,
         "startAfter": 0,
+        "ignoreStarts": 0,
         "failAfterStop": stop_error,
     }
     log_path = str(tmp_path / "service.log").replace("'", "''")
@@ -285,7 +358,9 @@ def test_native_powershell_exit_code_preserves_failure_after_recovery(
     )
     source = (
         f"$scenario = '{json.dumps(scenario)}' | ConvertFrom-Json;\n"
-        f"$LogPath = '{log_path}';\n" + HARNESS.split("$ok = $false;", 1)[0] + body
+        f"$LogPath = '{log_path}';\n"
+        + HARNESS.split("$script:HCResultCode = -1;", 1)[0]
+        + body
     )
     script = tmp_path / "exit_code.ps1"
     script.write_text(source, encoding="utf-8")
@@ -296,7 +371,10 @@ def test_native_powershell_exit_code_preserves_failure_after_recovery(
         timeout=30,
         check=False,
     )
-    assert result.returncode == (1 if stop_error else 0), result.stdout + result.stderr
+    # The unmodified body ends the process with the Console exit code.
+    assert result.returncode == (24012 if stop_error else 0), (
+        result.stdout + result.stderr
+    )
     if stop_error:
         assert "FAILED operation; final state=Running" in result.stdout
-        assert "Service operation failed" in result.stderr
+        assert "FAILED with exit code 24012" in result.stdout

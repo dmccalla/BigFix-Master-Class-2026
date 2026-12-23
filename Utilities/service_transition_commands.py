@@ -18,6 +18,8 @@ import re
 from pathlib import Path
 
 BODY_PATH = Path(__file__).with_name("health_check_service_transition.ps1")
+API_BODY_PATH = Path(__file__).with_name("health_check_api_step.ps1")
+API_STEPS = {"probe": "HCUrl", "login": "HCOutFile", "post": "HCOutFile"}
 SITE = next(
     parent / "Tasks and Analyses"
     for parent in Path(__file__).resolve().parents
@@ -25,21 +27,50 @@ SITE = next(
 )
 
 
-def powershell_body(name: str, target: str) -> str:
-    if not re.fullmatch(r"[A-Za-z0-9 _-]+", name):
-        raise ValueError(f"Unsafe service name: {name!r}")
-    if target not in {"Stopped", "Running"}:
-        raise ValueError(f"Unknown target: {target}")
-    body = BODY_PATH.read_text(encoding="utf-8").split(
-        "# BEGIN INLINE SERVICE CONTROL", 1
-    )[1]
+def _compact(path: Path, marker: str) -> str:
+    """One line of PowerShell from the body after marker, comments removed."""
+    body = path.read_text(encoding="utf-8").split(marker, 1)[1]
     compact = " ".join(
         line.strip()
         for line in body.splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     )
     assert '"' not in compact
+    return compact
+
+
+def powershell_body(name: str, target: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9 _-]+", name):
+        raise ValueError(f"Unsafe service name: {name!r}")
+    if target not in {"Stopped", "Running"}:
+        raise ValueError(f"Unknown target: {target}")
+    compact = _compact(BODY_PATH, "# BEGIN INLINE SERVICE CONTROL")
     return f"$Name='{name}'; $Target='{target}'; " + compact
+
+
+def api_step_body(step: str, value: str) -> str:
+    """The API step PowerShell. value is ActionScript text: a URL or a file path.
+
+    value keeps its BigFix relevance braces. Only the body is escaped, because
+    the relevance in value must be substituted when the action runs.
+    """
+    if step not in API_STEPS:
+        raise ValueError(f"Unknown API step: {step}")
+    # A single quote would end the PowerShell string early.
+    if "'" in value:
+        raise ValueError(f"Unsafe value: {value!r}")
+    compact = _compact(API_BODY_PATH, "# BEGIN INLINE API STEP")
+    return f"$HCStep='{step}'; ${API_STEPS[step]}='{value}'; " + compact.replace(
+        "{", "{{"
+    )
+
+
+def api_step_command(step: str, value: str) -> str:
+    return (
+        'waithidden powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "'
+        + api_step_body(step, value)
+        + '"'
+    )
 
 
 def service_command(name: str, target: str, passes: int = 1) -> str:
@@ -53,12 +84,22 @@ def service_command(name: str, target: str, passes: int = 1) -> str:
     )
 
 
+def escape_xml(text: str) -> str:
+    """ActionScript stored as XML text rather than CDATA needs these escaped."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def unescape_xml(text: str) -> str:
+    return text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+
 def refresh_tasks(site: Path) -> list[Path]:
     changed = []
     legacy = re.compile(
         r"Get-Service -Name '([^']+)'[^\r\n]+WaitForStatus\('(Stopped|Running)'"
     )
     current = re.compile(r"\$Name='([^']+)'; \$Target='(Stopped|Running)';")
+    api = re.compile(r"\$HCStep='(probe|login|post)'; \$(?:HCUrl|HCOutFile)='([^']*)';")
     for path in sorted(site.rglob("*.bes")):
         raw = path.read_bytes()
         text = raw.decode("utf-8-sig")
@@ -67,6 +108,17 @@ def refresh_tasks(site: Path) -> list[Path]:
         for index, line in enumerate(lines):
             if "waithidden powershell.exe " not in line:
                 replaced.append(line)
+                continue
+            # Some tasks store ActionScript as escaped XML text, not CDATA.
+            escaped = "&lt;" in line
+            step = api.search(unescape_xml(line) if escaped else line)
+            if step:
+                indent = line[: len(line) - len(line.lstrip())]
+                ending = "\r\n" if line.endswith("\r\n") else "\n"
+                command = api_step_command(*step.groups())
+                if escaped:
+                    command = escape_xml(command)
+                replaced.append(indent + command + ending)
                 continue
             match = legacy.search(line) or current.search(line)
             if not match:

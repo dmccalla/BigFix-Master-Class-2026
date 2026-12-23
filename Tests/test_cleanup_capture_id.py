@@ -49,15 +49,24 @@ def _lines(path: Path) -> list[str]:
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda p: p.stem[-60:])
 def test_each_enable_writes_its_own_capture_id(task):
+    """Since the design approval of 12-22-2026 each Enable writes its ID before
+    it changes a setting, with or without a scheduled reset. The ID marks an
+    open capture."""
     lines = _lines(task)
     for index, line in enumerate(lines):
         match = SET.match(line)
         if not match:
             continue
-        following = lines[index + 1]
-        assert f"{match[1]}_Capture_ID" in following, (task.name, index + 1)
         # The action ID is unique, so two enables never share a value.
-        assert "{id of action}" in following, (task.name, index + 1)
+        writes = [
+            number
+            for number, earlier in enumerate(lines[:index])
+            if re.match(
+                rf"^\s*setting {Q}{match[1]}_Capture_ID{Q}={Q}\{{id of action\}}{Q}",
+                earlier,
+            )
+        ]
+        assert len(writes) == 1, (task.name, index + 1)
 
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda p: p.stem[-60:])

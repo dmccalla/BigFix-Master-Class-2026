@@ -71,10 +71,12 @@ def test_forms_reject_a_double_quote_in_api_credentials(path: Path) -> None:
 @pytest.mark.parametrize("path", TASKS, ids=lambda p: p.name[-60:])
 def test_no_line_echoes_a_secret_parameter(path: Path) -> None:
     for line in _text(path).splitlines():
-        if re.search(r"\becho\b", line) and any(
-            f'parameter "{name}"' in line for name in SECRET_PARAMS
-        ):
-            pytest.fail(f"secret echoed: {line.strip()[:120]}")
+        # Since 12-21-2026 a login or post line echoes a result marker after
+        # the command, on the line that carries the password. Check the text
+        # each echo prints, up to the next & | or ).
+        for echoed in re.findall(r"\becho\b([^&|)]*)", line):
+            if any(f'parameter "{name}"' in echoed for name in SECRET_PARAMS):
+                pytest.fail(f"secret echoed: {line.strip()[:120]}")
 
 
 def _pattern(text: str, variable: str) -> re.Pattern[str]:

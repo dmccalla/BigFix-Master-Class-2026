@@ -178,7 +178,7 @@ function New-RunContext {
         SelectedSections = $selected; SelectionProvided = ($SelectedSections -ne '')
         PlannedRequests = $planned; PauseSeconds = $PauseSeconds; DataLogs = $DataLogs
         HelperSha256 = $helperHash
-        QueryContractSha256 = 'bd7aa719eb69ab13b25f1da1b6300d81c1b47915a03ae42fa882fdd0c59ce9e1'
+        QueryContractSha256 = '139ac8f7a98458b559eee2f2cf8d77dc265c5a26eac5591da1e3188fb6803b50'
         QueryEngine = 'Root API automatic selection; engine identity/version not observed'
         RequestWallTimeMs = 0; PausesScheduled = 0; ServerEvaluationMs = 0
         ParsedEvaluationCount = 0; UnparsedEvaluationCount = 0

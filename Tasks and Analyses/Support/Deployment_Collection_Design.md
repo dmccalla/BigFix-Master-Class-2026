@@ -42,7 +42,7 @@ to 180. The five-second pacing and existing failure policy are unchanged.
 
 Query-contract SHA-256, recomputed from the ordered encoded queries and capture
 destinations in the standalone task and checked against the helper:
-`bd7aa719eb69ab13b25f1da1b6300d81c1b47915a03ae42fa882fdd0c59ce9e1`.
+`139ac8f7a98458b559eee2f2cf8d77dc265c5a26eac5591da1e3188fb6803b50`.
 
 ## Component version queries, 2026-11-11
 
@@ -69,7 +69,7 @@ This brings the shipped contract to 183 real Session Relevance requests, 118 loc
 generated constant fragments, 131 local XML fragments in total and 185 requests with
 all options selected. The
 Client Settings section plans 18 requests. The query contract SHA-256 for the 183
-queries is `bd7aa719eb69ab13b25f1da1b6300d81c1b47915a03ae42fa882fdd0c59ce9e1`.
+queries is `139ac8f7a98458b559eee2f2cf8d77dc265c5a26eac5591da1e3188fb6803b50`.
 
 The October 19 action IDs, counts, fingerprints and test results below describe
 the validated version at that date. They are preserved as historical evidence.

@@ -3,73 +3,122 @@
 	<Fixlet>
 		<Title>BigFix Master Class -- Restore Custom FillDB Performance Logging Settings (2.0)</Title>
 		<Description><![CDATA[
-<STYLE>
-.hc-wrap{font-family:'Segoe UI',sans-serif;width:860px;padding:2px 2px 20px;color:#000032}
-.hc-wrap FONT{font-size:13px !important;font-weight:400 !important}
-.hc-eyebrow{font-size:12px;font-weight:bold;letter-spacing:1px;color:#17707f}
-.hc-h1{font-size:22px;font-weight:bold;color:#000032;margin:2px 0 0}
-.hc-rule{width:52px;height:3px;background:#17707f;margin:9px 0 12px;overflow:hidden}
-.hc-lead{font-size:13px;color:#000032;line-height:1.5;margin-bottom:12px;font-weight:400}
-.hc-sec{font-size:13px;font-weight:bold;color:#000032;margin:13px 0 3px}
-.hc-body{font-weight:400}
-.hc-wrap UL{margin:2px 0 6px;padding-left:20px}
-.hc-wrap LI{margin:1px 0;font-weight:400}
-.hc-banner{margin-bottom:4px;border:1px solid #ebd3a8;background:#fcf6ea;padding:9px 12px}
-.hc-bannerhd{font-size:13px;margin-bottom:8px;font-weight:bold;color:#8a5a00}
-.hc-banner-warn{margin-bottom:4px;border:1px solid #e2b6b6;background:#fdecec;padding:9px 12px}
-.hc-bannerhd-warn{font-size:13px;margin-bottom:8px;font-weight:bold;color:#a11a10}
-.hc-bcell{padding-left:9px}
-.hc-bcell B{font-size:13px;color:#000032}
-.hc-bcell SPAN{font-size:12px;color:#000032;display:block;line-height:1.3;font-weight:400}
-.hc-toggle{font-size:13px;font-weight:bold;color:#17707f;cursor:pointer;margin:10px 0 2px;border-top:1px solid #dce6f0;padding-top:10px}
-.hc-flabel{font-size:12px;margin-bottom:3px;font-weight:bold;color:#000032}
-.hc-form{margin-top:6px;border:1px solid #c7d9e0;border-left:4px solid #17707f;background:#f5fafb;padding:6px 11px 8px;font-size:13px;color:#000032}
-.hc-form LABEL{font-size:13px;color:#000032;cursor:pointer}
-.hc-form P{margin:5px 0}
-.hc-in{font-family:'Segoe UI',sans-serif;font-size:13px;border:1px solid #b9c8d8;background:#fff;color:#000032;padding:2px 4px;width:200px}
-.hc-note{font-size:12px;border:1px solid #ebd3a8;background:#fcf6ea;color:#7a5a18;padding:5px 9px;margin:0 0 6px;line-height:1.4}
-</STYLE>
+<style>
+.task { color: #000032; font: 16px/1.42 Aptos, "Segoe UI", Arial, sans-serif; word-wrap: break-word; margin: 0 0 20px 0; }
+.task td { color: #000032; font: 15px/1.4 "Segoe UI", Arial, sans-serif; word-wrap: break-word; vertical-align: top; }
+.task h1, .task h2, .task h3 { margin: 0; color: #000032; font-family: "Segoe UI", Arial, sans-serif; line-height: 1.25; }
+.task h1 { font-size: 24px; }
+.task h2 { font-size: 18px; background-color: #EEF1F8; border-bottom: 1px solid #E3E9F1; padding: 10px 18px; }
+.task h3 { font-size: 16px; }
+.task p { margin: 5px 0 0 0; }
+.task ul { margin: 0 0 0 22px; padding: 0; }
+.task li { margin: 0 0 5px 0; padding: 0; }
+.task code { word-break: break-all; font: 14px/1.5 Consolas, "Courier New", monospace; color: #000032; background-color: #F4F7FB; word-wrap: break-word; }
+.task .title { background-color: #FFFFFF; border-bottom: 1px solid #2EC0CB; padding: 16px 18px; }
+.task .logo { float: left; margin: 3px 14px 4px 0; }
+.task .intro { margin-left: 50px; }
+.task .workbench { margin-bottom: 12px; color: #000032; font: bold 17px/1.12 "Segoe UI", Arial, sans-serif; }
+.task .workbench img { vertical-align: middle; margin-right: 10px; }
+.task .workbench span { color: #0F5965; }
+.wide .workbench { float: left; width: 166px; margin: 0; border-right: 1px solid #CFD9E5; }
+.wide .workbench img { float: left; }
+.wide .workbench span { display: block; margin-left: 46px; }
+.wide .description { margin-left: 185px; }
+.wide .description h1, .task .intro h1 { padding: 4px 0; }
+.task .purpose { margin: 0 0 8px 0; }
+.facts { table-layout: fixed; width: 100%; background-color: #FFFFFF; border-collapse: collapse; }
+.task .facts td { padding: 12px 14px; font-weight: bold; }
+.task .divider { border-left: 1px solid #CFD9E5; }
+.task .facts strong { color: #0F5965; font-size: 14px; }
+.task .block { margin-top: 14px; border: 1px solid #E3E9F1; background-color: #FFFFFF; }
+/* Give the padded form its own width in MSHTML document mode 5. */
+.task .body, .task .help { zoom: 1; }
+.task .body { padding: 14px 18px; }
+.task .advisory { margin-top: 14px; border-left: 4px solid #A85D00; padding: 13px 18px 9px 18px; background-color: #FFF7E7; }
+.task .advisory h2 { color: #754100; background-color: #FFF7E7; padding: 0 0 7px 0; border: 0; }
+.task .fields { width: 100%; table-layout: fixed; margin: 7px 0; }
+.task .fields td { padding: 5px; font-size: 14px; }
+.task .option { background-color: #F4F7FB; border: 1px solid #E3E9F1; padding: 12px; margin-top: 15px; }
+.task .option p { margin: 0 0 7px 0; }
+.task label { font-weight: bold; cursor: pointer; padding: 3px 0; line-height: 1.65; }
+.task input { width: 18px; height: 18px; vertical-align: middle; }
+.task button { width: 100%; box-sizing: border-box; white-space: normal; overflow: visible; cursor: pointer; text-align: left; padding: 9px; font: bold 16px "Segoe UI", Arial, sans-serif; background-color: #FFFFFF; color: #0F5FDC; border: 1px solid #6B8096; }
+.task .toggle { padding: 9px 14px; }
+.task .help h3 { margin: 9px 0 6px 0; }
+.task .version { margin: 0; padding: 11px 18px; }
+.task .version strong { color: #0F5965; margin-right: 12px; }
+.task .next { border-top: 1px solid #CFD9E5; }
+select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-offset: 2px; }
 
-<DIV id=seed_2 class=hc-wrap>
-<DIV class=hc-eyebrow>&nbsp;</DIV>
-<DIV class=hc-h1>Restore Custom FillDB Performance Logging Settings</DIV>
-<DIV class=hc-rule style="HEIGHT: 3px; WIDTH: 851px">&nbsp;</DIV>
-<DIV class=hc-lead><FONT color=#000000>This action restores the saved custom FillDB performance logging settings.</FONT></DIV>
-<DIV class=hc-banner>
-<DIV class=hc-bannerhd>READ BEFORE YOU RUN</DIV>
-<TABLE style="WIDTH: 830px; BORDER-COLLAPSE: collapse; TABLE-LAYOUT: fixed">
-<TBODY>
-<TR>
-<TD style="WIDTH: 50%; VERTICAL-ALIGN: top; PADDING-BOTTOM: 4px; PADDING-TOP: 3px; PADDING-LEFT: 0px; PADDING-RIGHT: 12px">
-<DIV class=hc-bcell style="BORDER-LEFT: #17707f 3px solid"><B>Master Operators only</B><SPAN>If SAML is enabled, use a local BigFix MO account.</SPAN></DIV></TD>
-<TD style="WIDTH: 50%; VERTICAL-ALIGN: top; PADDING-BOTTOM: 4px; PADDING-TOP: 3px; PADDING-LEFT: 12px; PADDING-RIGHT: 0px">
-<DIV class=hc-bcell style="BORDER-LEFT: #17707f 3px solid"><B>Runs where relevant</B><SPAN>Only where saved collection settings remain.</SPAN></DIV></TD></TR>
-<TR>
-<TD style="WIDTH: 50%; VERTICAL-ALIGN: top; PADDING-BOTTOM: 4px; PADDING-TOP: 3px; PADDING-LEFT: 0px; PADDING-RIGHT: 12px">
-<DIV class=hc-bcell style="BORDER-LEFT: #17707f 3px solid"><B>Run once</B><SPAN>One-time action.</SPAN></DIV></TD>
-<TD style="WIDTH: 50%; VERTICAL-ALIGN: top; PADDING-BOTTOM: 4px; PADDING-TOP: 3px; PADDING-LEFT: 12px; PADDING-RIGHT: 0px">
-<DIV class=hc-bcell style="BORDER-LEFT: #17707f 3px solid"><B>Will&nbsp;restart the service</B><SPAN>The service restarts while the saved settings are restored.</SPAN></DIV></TD></TR></TBODY></TABLE></DIV>
-<DIV class=hc-body style="BORDER-TOP: #dce6f0 1px solid; MARGIN-TOP: 6px; PADDING-TOP: 8px">
-<DIV class=hc-sec>Description</DIV>
-<DIV style="FONT-SIZE: 14px"><FONT color=#000000><FONT size=2>Restores the saved custom FillDB performance logging settings. A setting that did not exist before is removed. Settings with no saved record are left unchanged. Diagnostic logging that was on in the saved custom logging settings comes back on. Run this only at the customer's request. Use the POST HEALTH CHECK ONLY task to reset logging to factory defaults.</FONT><BR></FONT>&nbsp;</DIV>
-<DIV class=hc-sec>Deployment Notes</DIV>
-<UL>
-<LI>
-<DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>This task can only be run by Master Operators.</FONT></DIV>
-<LI>
-<DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>This task is relevant only when the saved settings were custom, no capture is open and a restore would change the current settings. It stops being relevant once they are restored.</FONT></DIV>
-<LI>
-<DIV style="FONT-SIZE: 14px">
-<P><FONT color=#000000 size=2>Run this as a one-time action.</FONT></P></DIV>
-<LI>
-<DIV style="FONT-SIZE: 14px">
-<DIV style="FONT-SIZE: 14px"><FONT size=2><FONT color=#000000 size=3><STRONG>This task restarts the FillDB service. The restored settings take effect after the restart.</STRONG></FONT> </FONT></DIV></DIV></LI></UL></DIV>
-<DIV class=hc-sec>Supported Platforms</DIV>
-<DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>Windows</FONT></DIV><BR>
-<DIV class=hc-sec>Version and Release Notes</DIV>
-<DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>2.0 - Restores only the settings saved by the collection. It no longer resets other logging to defaults.</FONT></DIV>
-<DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>2.0 - Converted from a task to a fixlet, since it reports a setting to fix rather than an action to run.</FONT></DIV>
-<DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>1.0 - Initial version.</FONT></DIV><script> document.body.ontakeaction = function(event) {
+
+.task .block,.task .body,.task .option,.task .help,.task .toggle{width:100%;zoom:1;}
+.task .title{zoom:1;}
+.task .title .description{margin-left:185px;}
+.task .sizes{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:10px;}
+.task .sizes td,.task .sizes th{border:1px solid #CFD9E5;padding:8px;text-align:left;vertical-align:top;font-size:14px;word-wrap:break-word;}
+.task .sizes th{background-color:#EEF1F8;}
+.task .help{padding:8px;}
+.task .help a{color:#004DAF;}
+.task .body h3{margin-bottom:8px;}
+.task .option{margin-bottom:8px;}
+.task .version{word-wrap:break-word;}
+.task .facts td{word-wrap:break-word;}
+.task .title h1 {word-wrap:break-word;}
+.task .entry { margin: 4px 0 7px; }
+.task .entry input { color:#000032; background-color:#FFFFFF; border:1px solid #6B8096; font:15px "Segoe UI",Arial,sans-serif; width:96%; height:32px; padding:4px; }
+.task .entry .host input { width:75%; }
+.task .entry .host .edit { color:#004DAF; background:transparent; font:bold 14px "Segoe UI",Arial,sans-serif; padding:3px; width:auto; border:0; cursor:pointer; text-decoration:underline; }
+.task .mboxSel { color:#000032; }
+.task .fields .host { white-space:nowrap; }
+</style>
+<div class="task wide">
+<div class="title"><img class="logo" alt="" src="data:image/png;base64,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" width="36" height="36">
+<div class="intro"><h1>Restore Custom FillDB Performance Logging Settings</h1></div>
+<div style="clear:both;height:1px;font-size:1px"></div></div>
+<table class="facts" role="presentation" cellspacing="0" cellpadding="0">
+<tr><td width="36%"><strong>Run on</strong><br>Windows Root Server</td><td width="31%" class="divider"><strong>API credentials</strong><br>Not required</td><td width="33%" class="divider"><strong style="color:#854500">Service restart</strong><br>Yes, when settings are restored</td></tr></table>
+<div class="block">
+<h2>What the task does</h2>
+<div class="body">
+<p class="purpose">Restores the performance logging setting, path and file size limit saved when logging was enabled.</p>
+<ul>
+<li>Settings recorded as absent are removed. Settings without a saved record stay unchanged.</li></ul></div></div>
+<div class="block">
+<h2>Check the prerequisites</h2>
+<div class="body">
+<ul>
+<li>Run this task as a BigFix Master Operator.</li>
+<li>Confirm the customer wants these settings back. The saved copy may be from an earlier assessment.</li>
+<li>This task is available only after the capture ends and only if the saved custom settings differ from the current settings.</li></ul></div></div>
+<div class="advisory">
+<h2>Plan for collection</h2>
+<ul>
+<li>Restoring these settings restarts the FillDB service. Agree on the timing with the customer.</li>
+<li>Diagnostic logging may resume. Check the saved log path and available space on that drive.</li></ul></div>
+<div class="block">
+<h2>Collection options</h2>
+<div class="body">
+<p>Run once on the selected host. Enter Y to confirm.</p>
+<p>For factory defaults, use <strong>BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.0)</strong> instead.</p></div></div>
+<div class="block toggle">
+<button type="button" id="toggle" aria-expanded="false" aria-controls="resHelp" onclick="var t=document.getElementById('resHelp');var expand=t.style.display=='none';t.style.display=expand?'block':'none';this.setAttribute('aria-expanded',expand?'true':'false');this.innerHTML=(expand?'[-] ':'[+] ')+'Results and troubleshooting';">[+] Results and troubleshooting</button>
+<div class="help" id="resHelp" style="display:none">
+<h3>Verify the restore</h3>
+<ul>
+<li>Confirm the FillDB service is running with the requested settings.</li>
+<li>If the task is unavailable after a reset, wait for the Client to report again. Then check the capture status and saved settings.</li></ul>
+<h3>If the action fails</h3>
+<ul>
+<li>In the Console, check each computer’s action status and exit code.</li>
+<li>Failed with -1 means the prompt was not confirmed. Check which steps finished before continuing.</li>
+<li>If a restart timed out, check the service before taking another action. A delayed stop can still complete.</li>
+<li>On Windows, check the Client log and <code>%ProgramData%\MasterClassWorkbench\ServiceTransitions.log</code>.</li></ul></div></div>
+<div class="block">
+<h2>Version and release notes</h2>
+<p class="version"><strong>2.0</strong>Restores only the settings saved by the collection. It no longer resets other logging to defaults. Converted from a task to a fixlet, since it reports a setting to fix rather than an action to run.</p>
+<p class="version next"><strong>1.0</strong>Initial version.</p></div></div>
+<script>
+document.body.ontakeaction = function(event) {
 
      if (event.contentID == 'Action1') {
 
@@ -83,10 +132,14 @@
 
      }
 
- }</script> <script>function hcToggle(){var n=document.getElementById('hcNotes'),g=document.getElementById('hcTog');var o=n.style.display!=='none';n.style.display=o?'none':'block';g.innerHTML=(o?'[+]':'[-]')+' Full description &amp; deployment notes';}
+ }
+</script>
+<script>
 function hcSync(){var els=document.getElementsByTagName('INPUT');for(var i=0;i<els.length;i++){var el=els[i];if(el.className&&el.className.indexOf('hc-in')!==-1){el.style.backgroundColor=el.disabled?'#eef1f5':'#ffffff';el.style.color=el.disabled?'#98a2b0':'#000032';}}}
 
-hcSync();</script> </DIV>]]></Description>
+hcSync();
+</script>
+]]></Description>
 		<Relevance>(if exists property "in proxy agent context" then (not in proxy agent context) else true)</Relevance>
 		<Relevance>/* IS A WINDOWS ROOT SERVER */ (exists main gather service and not exists relay service AND windows of operating system)</Relevance>
 		<Relevance>/* CUSTOM SETTINGS WERE SAVED, NO CAPTURE IS OPEN AND A RESTORE WOULD CHANGE THEM */ (exists values of settings "__FillDB_Perf_Logs_Custom" of client) AND (not exists values of settings "__FillDB_Perf_Logs_Capture_ID" of client) AND (((exists values whose (it = "__NOT_SET__") of settings "__FillDB_Perf_Logs_Path_Original" of client) AND (exists value "PerformanceDataPath" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry)) OR ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Path_Original" of client) AND (not exists value "PerformanceDataPath" whose ((it as string = concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client) AND (type of it as string = concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Type" of client)) of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry)) OR ((exists values whose (it = "__NOT_SET__") of settings "__FillDB_Perf_Logs_Enabled_Original" of client) AND (exists value "EnablePerformanceLogging" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry)) OR ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Enabled_Original" of client) AND (not exists value "EnablePerformanceLogging" whose ((it as string = concatenation "" of values of settings "__FillDB_Perf_Logs_Enabled_Original" of client) AND (type of it as string = concatenation "" of values of settings "__FillDB_Perf_Logs_Enabled_Type" of client)) of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry)) OR ((exists values whose (it = "__NOT_SET__") of settings "__FillDB_Perf_Logs_Size_Original" of client) AND (exists value "PerfLogFileSizeLimit" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry)) OR ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Size_Original" of client) AND (not exists value "PerfLogFileSizeLimit" whose ((it as string = concatenation "" of values of settings "__FillDB_Perf_Logs_Size_Original" of client) AND (type of it as string = concatenation "" of values of settings "__FillDB_Perf_Logs_Size_Type" of client)) of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry)))</Relevance>

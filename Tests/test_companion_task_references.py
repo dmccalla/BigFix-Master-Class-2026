@@ -49,9 +49,9 @@ TITLES = {_title(path) for path in TASKS}
 # Every task title in a repo starts with the same product prefix.
 PREFIX = Counter(t.split(" -- ")[0] for t in TITLES if " -- " in t).most_common(1)[0][0]
 QUOTED = re.compile(
-    r'"('
+    r'(?:"|<strong>)('
     + re.escape(PREFIX)
-    + r' -- (?:POST HEALTH CHECK ONLY - |Restore Custom )[^"<>]*?\(2\.0\))"'
+    + r' -- (?:POST HEALTH CHECK ONLY - |Restore Custom )[^"<>]*?\(2\.0\))(?:"|</strong>)'
 )
 # The title holds quoted relevance, so the match runs to the restart notice that ends it.
 STATUS = re.compile(r'Check the status of the scheduled action "(.*? SERVICE\))"\.')
@@ -70,7 +70,8 @@ def test_every_logging_enable_names_its_post_and_restore_tasks():
     ]
     assert enables
     for task in enables:
-        quoted = QUOTED.findall(_text(task))
+        description = _text(task).split("</Description>", 1)[0]
+        quoted = QUOTED.findall(description)
         assert any(" -- POST HEALTH CHECK ONLY - " in q for q in quoted), task.name
         assert any(" -- Restore Custom " in q for q in quoted), task.name
 

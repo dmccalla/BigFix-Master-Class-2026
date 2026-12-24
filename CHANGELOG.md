@@ -5,6 +5,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Updated the FillDB performance logging task descriptions.
+  The header shows the target, API credential requirements and service restart conditions.
+  The forms explain where to find the logs and when to restore custom settings.
+
 - Updated the Workbench User Guide, Lab Guide and collection references for FillDB resets, recovery and the Client drive.
 
 - Results now go to the same drive the BigFix Client is installed on. The driveLetter

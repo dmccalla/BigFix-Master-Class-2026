@@ -625,16 +625,22 @@ def test_filldb_debug_post_turns_debug_off_and_keeps_normal_logging_on():
     [p for p in TASKS if "POST HEALTH CHECK ONLY - " in p.name],
     ids=lambda p: p.stem[-60:],
 )
-def test_each_post_says_the_saved_settings_remain(post):
-    """Approved wording of 12-22-2026, item B."""
-    text = re.sub(r"<[^>]+>", " ", html.unescape(post.read_text(encoding="utf-8-sig")))
+def test_each_post_explains_reset_and_manual_restore(post):
+    """Check the operator instructions independently of embedded action code."""
+    description = post.read_text(encoding="utf-8-sig").split("<Description>", 1)[1]
+    description = description.split("</Description>", 1)[0]
+    text = re.sub(r"<[^>]+>", " ", html.unescape(description))
     text = re.sub(r"\s+", " ", text)
     for sentence in (
-        "Running this task ends any active logging capture for this service and "
-        "resets logging to factory defaults.",
-        "Previously saved custom settings remain available for manual restoration.",
+        "logging to factory defaults, even when no capture is open.",
+        "This ends any active capture.",
+        "This task does not save the current logging settings.",
+        "If the customer wants to reapply custom settings saved when logging was enabled, run",
+        "after the reset.",
     ):
         assert sentence in text, (post.name, sentence)
+    restore = r"run [^.]+ -- Restore Custom [^.]+ Logging Settings \(\d+\.\d+\) after the reset\."
+    assert re.search(restore, text), post.name
 
 
 def _registry_source(name: str) -> tuple[str, str] | None:

@@ -114,7 +114,7 @@ When the site lists more than one version of a task or analysis, use the highest
 |---|---|---|---|
 | Client Performance | `BigFix Master Class -- Collect Client Performance Counter Analysis Data` | `Client_Loop_*.xml` or `Client_Loop_*.csv`; the task also produces the optional Top 10 and UDP captures | Client Performance Analysis |
 | PerfMon | `BigFix Master Class -- Setup and Run Perfmon Counters` | The `.blg` file from each targeted server | Perfmon Infrastructure Analysis |
-| FillDB (time permitting) | `BigFix Master Class -- Enable FillDB Performance Logging` | `FillDBPerf.log` and its rollover files after logging is disabled | FillDB Performance Analysis |
+| FillDB (time permitting) | `BigFix Master Class -- Enable FillDB Performance Logging` | `FillDBPerf.log` and its rollover files after the reset | FillDB Performance Analysis |
 
 For the Client Performance lab, confirm that the `BigFix Master Class
 -- Client Performance Counters - Basic` analysis is active before running
@@ -125,9 +125,7 @@ folder.
 
 For the PerfMon lab, run the task against the role servers in scope and
 retrieve the logs directly from those machines. PerfMon logs are large and are
-not uploaded by the lab tasks. For the optional FillDB lab, disable
-the performance logging after the capture period and retrieve the complete log
-set, including rollover files.
+not uploaded by the lab tasks. For FillDB, verify the reset and retrieve the complete log set, including rollover files.
 
 When a capture window is longer than the class session, the task run can be
 demonstrated live and the instructor-provided sanitized capture can be used for
@@ -135,6 +133,16 @@ the analysis portion of the exercise.
 
 ## Service restarts
 
-Enabling and disabling FillDB logging restarts FillDB. Review the
-[service restart and recovery guidance](Service_Restarts.md) before collection.
-Verify that generated cleanup completes and that FillDB is Running afterward.
+Before importing new tasks, finish existing captures with the original tasks.
+Verify settings and stop older Disable actions that could affect new captures.
+
+Enabling FillDB performance logging restarts FillDB. Check the scheduled
+reset before leaving and verify the result afterward. A reset may restart
+FillDB. **POST HEALTH CHECK ONLY** resets logging to factory defaults.
+**Restore Custom** reapplies saved custom settings on request after the
+capture ends. See [service restart and recovery guidance](Service_Restarts.md).
+
+Check the Console status and exit code for each computer. **Failed** with
+**-1** means a prompt was not confirmed. Review the service and reset
+action before retrying. Results use the BigFix Client installation drive
+with C: as the fallback for missing registration.

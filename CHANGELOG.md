@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Updated the Workbench User Guide, Lab Guide and collection references for FillDB resets, recovery and the Client drive.
+
 - Results now go to the same drive the BigFix Client is installed on. The driveLetter
   parameter sets that drive in every task. It falls back to C: when
   BESClient.exe is not found. A consultant can still change it. An override

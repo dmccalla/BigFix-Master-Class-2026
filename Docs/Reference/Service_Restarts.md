@@ -1,29 +1,66 @@
 # Windows Service Restarts
 
-Logging enablement, disablement and reset tasks can restart their related
-Windows service. Agree the restart window with the server owner. Duration
-depends on the service and environment. There is no fixed 20-minute shutdown
-or 5-minute startup deadline.
+Agree on restart windows for capture and reset. Record the computer,
+service, original settings and action ID. Check each target before
+leaving the action unattended. Assign someone to check the files,
+service state and scheduled reset at the end.
 
-The controller requests a nonblocking stop and waits for the actual service
-state. It keeps waiting while Windows reports StopPending or StartPending.
-A 22-minute stop can finish normally before the task applies its logging
-changes and starts the service. Status is recorded every 30 seconds in
-`%ProgramData%\MasterClassWorkbench\ServiceTransitions.log`.
+## Capture, reset and restore
+
+- **Enable** saves custom settings before applying the capture settings.
+  A second Enable during that capture keeps the original copy.
+- **Reset** applies factory defaults. The scheduled reset belongs to its
+  capture ID. **POST HEALTH CHECK ONLY** can end that capture early.
+  A completed reset keeps the custom copy. A reset restarts the service
+  if a setting must change or an earlier restart remains unfinished.
+- **Restore Custom** is a separate manual action. After the capture closes,
+  check which settings were saved and whether the owner wants them back.
+  A later run that starts at factory defaults can leave an older copy in
+  place. Restoring it may re-enable diagnostic logging.
+
+Before importing new tasks, finish older captures with the task versions
+that started them. Verify settings and stop any remaining older Disable
+actions for those targets. Exit 24017 detects only some earlier captures.
+The computer cannot identify every open action in the Console.
+
+## Limits and action results
+
+Check each target in the Console for both status and exit code.
+**Failed** with **-1** means a prompt was not confirmed. An answer
+can be blank or invalid. The code alone cannot establish intent.
+A successful action can retain a native command code. An action
+that started no process can have no code.
+
+| Step | Limit | What to check |
+|---|---|---|
+| Windows stop | 60 minutes | 24010. The service may stop later. Resolve the transition before another action. |
+| Windows start | 60 minutes | 24011. The same process must remain Running for 10 seconds. A start still at Stopped after 30 seconds gets one retry. |
+| Windows service request | On error | 24012. Check the service name, installation and Windows error. |
+| Root Server API readiness | 15 minutes | 24013. Confirm the service and API are available. |
+| API login | 5 minutes | 24001. Check the result and account before another attempt. Login is attempted once. |
+| Post the scheduled reset | 5 minutes | 24014. Creation is unconfirmed. Check the Console before posting another reset. |
+
+Read `%ProgramData%\MasterClassWorkbench\ServiceTransitions.log` and the BigFix Client
+log for the affected action. The helper logs progress every 30 seconds
+during a service transition. It never kills a service. A login or post
+timeout ends the command. It cannot cancel work the server already accepted.
 
 ## Failures and recovery
 
-A command error or an unexpected service state fails the action. If shutdown
-has already begun when an error occurs, the controller waits for Stopped and
-attempts to restore Running. Recovery does not turn the failed action into a
-success. A failed recovery explicitly requires operator intervention.
+1. Check the service first. If it remains pending, follow the site's
+   service recovery procedure. Verify it is running before retrying.
+2. Check the reset target and the capture ID in its relevance against
+   the Enable action ID. A title alone cannot identify the capture.
+3. Check the actual settings and files. If the capture must end
+   and the reset is missing or failed, get restart approval and use
+   the matching POST task. Verify the resulting settings and service.
+4. For 24015, keep the unsupported registry type intact. For 24016,
+   a saved value lacks its type. Reconcile the original values and types
+   with the owner before proceeding. Never guess the registry type.
 
-A service that remains pending needs investigation. The task does not kill
-the service. After a failure, cancellation or interruption, check the actual
-service state before rerunning the task. A Failed task does not prove whether
-its cleanup action was created. Check both the service and the cleanup action.
-If logging remains enabled and cleanup is missing or failed, restore the
-service as needed and use the matching WARNING task to disable logging.
+For FillDB performance, a factory reset clears the performance log path.
+Verify that the performance file has stopped growing and FillDB is running.
+Keep the completed log and its rollover files.
 
 ## Maintaining the task definitions
 
@@ -47,9 +84,10 @@ recovery, failed recovery, and failure exit codes after successful recovery.
 Both direct and generated action commands are exercised.
 
 In the lab, verify the target identity and initial service and logging state.
-Exercise enablement, manual disablement, reset and generated cleanup. Confirm
-Running after each restart, restored logging settings after cleanup, action
-status, and controller log entries. A simulated long transition is not a
+Exercise Enable twice, scheduled and manual reset, and Restore Custom.
+Check the service, settings, registry types, capture markers and restart count.
+Verify a second reset makes no further change. Test blank and invalid
+confirmations as well as Y and N. Verify both status and code in the Console. A simulated long transition is not a
 measured lab restart. Retain real timings separately.
 
 The 17 November lab verification recorded nine passing FillDB lifecycle scenarios and a measured 22-minute shutdown.

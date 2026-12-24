@@ -151,6 +151,14 @@ core flow, not behind a flag.
 `stdin=subprocess.DEVNULL`.** Without them the subprocess hangs waiting on
 stdin.
 
+**A failure must show as Failed, with its exit code.** Every failure path in a
+task needs both the intended Console status and the intended exit code. A bare
+ActionScript `exit` ends the action as Fixed, whatever its code. To fail with a
+code, run a process that returns it, then `continue if {exit code of action = 0}`.
+On Linux the client reports a process exit of 255 as -1. In the lab, check the
+status and the code. The code alone is not enough. `Tests/test_failure_status.py`
+and `Tests/test_confirmation_prompts.py`.
+
 **Prose is plain and short.** In code comments, UI strings, docs, and report
 text. US English. Avoid using a semicolon or colon where a period belongs.
 

@@ -55,9 +55,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
     defaults or restore custom settings, as each task does.
 
 - The FillDB performance logging tasks now accept only Y or y at the restart
-  prompt. Any other answer stops the action with exit code -1, "Operator
-  confirmation not received", before anything changes. This covers N, a
-  blank answer and an unexpected answer such as "yes".
+  prompt. Any other answer stops the action before anything changes. The
+  Console shows the action as Failed with exit code -1, "Operator
+  confirmation not received". This covers N, a blank answer and an
+  unexpected answer such as "yes".
   - Before, the Enable and Restore Custom tasks reported success when the
     answer was neither Y nor N. The POST HEALTH CHECK ONLY task reported
     success even after N. None of them made the change.

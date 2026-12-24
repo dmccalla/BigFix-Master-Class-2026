@@ -7,16 +7,23 @@
 """Every confirmation prompt in the collection tasks accepts only Y or y.
 
 The tasks ask the operator to confirm before they change logging or restart a
-service. Any other answer must stop the action with -1, "Operator confirmation
-not received", before anything changes. That includes N, a blank answer and an
-unexpected one. A stopped action must never reach the end of its script or
-exit 0, because either would report success (Health Check rule of 12-24-2026).
+service. Any other answer must fail the action with exit code -1, "Operator
+confirmation not received", before anything changes. That includes N, a blank
+answer and an unexpected one (Health Check rule of 12-24-2026).
+
+The Console status matters as much as the code. A bare ActionScript exit ends
+the action as Fixed, whatever its code (lab probes 3256 and 3258, 12-24-2026).
+So the stop runs a process that returns the code, and a continue if then fails
+the action. The Console shows Failed with that code (probes 3257 and 3259). On
+Linux the client reports a process exit of 255 as -1.
 
 Day 4 shares one prompt across its reset sections. A run that resets nothing
 needs no restart, so it must still finish whatever the answer.
 
 These tests walk each action script statically. They follow every branch whose
 condition does not depend on the answer, so a check that some path skips fails.
+A path that reaches a bare exit counts as Fixed. A path stopped by a failed
+continue if after a known process code counts as Failed with that code.
 The same file runs in the Platform, TA and MC repos.
 """
 
@@ -74,6 +81,13 @@ SERVICE_CONTROL = re.compile(
 )
 # The failure notes that the tasks write before they stop with an exit code.
 FAILURE_LOG = "ServiceTransitions.log"
+# The process that sets the code of a failed confirmation, on Windows or Linux.
+STOP_PROCESS = re.compile(
+    r'^(?:waithidden cmd\.exe /C exit (-?\d+)|wait /bin/sh -c "exit (\d+)")$'
+)
+EXIT_CODE_CHECK = "exit code of action = 0"
+# Possible codes of the last process. None stands for a code the walk cannot know.
+UNKNOWN = frozenset({None})
 
 
 def _conditions(text: str) -> str:
@@ -136,7 +150,10 @@ class Walk:
         # None follows both sides of a Day 4 reset gate. True or False fixes it.
         self.gates = gates
         self.changes: list[str] = []
+        # Codes of bare exits reached. The Console shows each as Fixed.
         self.exits: set[str] = set()
+        # Codes of failed continue if checks reached. The Console shows each as Failed.
+        self.failures: set[str] = set()
 
     def value(self, condition: str) -> bool | None:
         """True or False when the answer decides the condition, otherwise None."""
@@ -150,44 +167,63 @@ class Walk:
             return self.gates
         return None
 
-    def command(self, text: str) -> bool:
-        """Record one command. Return False when the script stops there."""
+    def command(self, text: str, codes: frozenset) -> frozenset | None:
+        """Record one command. Return the possible codes of the last process
+        afterwards, or None when the script stops there."""
         if text.startswith("exit "):
             self.exits.add(text.split()[1])
-            return False
+            return None
         if text.startswith("continue if "):
-            return self.value(_conditions(text)) is not False
+            condition = _conditions(text)
+            if condition == EXIT_CODE_CHECK:
+                # A known nonzero code fails the action here. An unknown code may not.
+                self.failures |= {str(c) for c in codes if c not in (None, 0)}
+                return frozenset(c for c in codes if c in (None, 0)) or None
+            return None if self.value(condition) is False else codes
+        if match := STOP_PROCESS.match(text):
+            code = int(match.group(1) or match.group(2))
+            # The client reports a Linux process exit of 255 as -1 (probe 3259).
+            return frozenset({-1 if code == 255 else code})
         if text.startswith(NEUTRAL):
-            return True
+            return codes
         if RUN.match(text) and FAILURE_LOG in text and not SERVICE_CONTROL.search(text):
-            return True
+            return UNKNOWN
         self.changes.append(text[:120])
-        return True
+        return UNKNOWN if RUN.match(text) else codes
 
-    def run(self, body: list) -> bool:
-        """Walk a body. Return True when its end can be reached."""
+    def run(self, body: list, codes: frozenset = UNKNOWN) -> frozenset | None:
+        """Walk a body. Return the possible codes of the last process at its end,
+        or None when the end cannot be reached."""
         for node in body:
             if node[0] == "cmd":
-                if not self.command(node[1]):
-                    return False
+                codes = self.command(node[1], codes)
+                if codes is None:
+                    return None
                 continue
             _, branches, (else_body,) = node
+            ends: set = set()
             reaches_end = False
             # True while every earlier condition in this if can be false.
             open_path = True
             for condition, branch in branches:
                 value = self.value(condition)
-                if value is not False and self.run(branch):
-                    reaches_end = True
+                if value is not False:
+                    end = self.run(branch, codes)
+                    if end is not None:
+                        ends |= end
+                        reaches_end = True
                 if value is True:
                     open_path = False
                     break
             if open_path:
-                if else_body is None or self.run(else_body):
+                end = codes if else_body is None else self.run(else_body, codes)
+                if end is not None:
+                    ends |= end
                     reaches_end = True
             if not reaches_end:
-                return False
-        return True
+                return None
+            codes = frozenset(ends)
+        return codes
 
 
 def _scripts() -> list[tuple[str, list[str]]]:
@@ -247,17 +283,18 @@ def test_every_prompt_is_checked_by_these_tests() -> None:
     [item[:3] for item in SINGLE],
     ids=[item[0] for item in SINGLE],
 )
-def test_unconfirmed_answer_changes_nothing_and_stops_with_minus_one(
+def test_unconfirmed_answer_changes_nothing_and_fails_with_minus_one(
     label: str, tree: list, derived: set[str], answer: str
 ) -> None:
     walk = Walk(answer, derived)
 
-    reaches_end = walk.run(tree)
+    end = walk.run(tree)
 
     assert walk.changes == [], f"{label} can change {walk.changes[0]!r}"
-    assert not reaches_end, f"{label} can finish without a Y"
-    assert "-1" in walk.exits
-    assert "0" not in walk.exits
+    assert end is None, f"{label} can finish without a Y"
+    # A bare exit would show Fixed. Only a failed check after the -1 process may stop it.
+    assert walk.exits == set(), f"{label} can end as Fixed with {walk.exits}"
+    assert walk.failures == {"-1"}, f"{label} fails with {walk.failures}"
 
 
 @pytest.mark.parametrize("answer", CONFIRMED)
@@ -274,6 +311,7 @@ def test_y_or_lowercase_y_reaches_the_work(
     walk.run(tree)
 
     assert walk.changes, f"{label} does nothing after {answer!r}"
+    assert "-1" not in walk.failures, f"{label} fails with -1 after {answer!r}"
 
 
 def _reset_sections(tree: list) -> list[tuple[str, list]]:
@@ -299,10 +337,11 @@ def test_day4_checks_the_shared_prompt_in_every_reset_section(
         name = re.match(r'\(\(parameter "(\w+)"', gate).group(1)
         for answer in UNCONFIRMED:
             walk = Walk(answer, derived)
-            reaches_end = walk.run(body)
+            end = walk.run(body)
             assert walk.changes == [], f"{name} can change {walk.changes[0]!r}"
-            assert not reaches_end, f"{name} can continue after {answer!r}"
-            assert walk.exits == {"-1"}, f"{name} exits with {walk.exits}"
+            assert end is None, f"{name} can continue after {answer!r}"
+            assert walk.exits == set(), f"{name} can end as Fixed with {walk.exits}"
+            assert walk.failures == {"-1"}, f"{name} fails with {walk.failures}"
         for answer in CONFIRMED:
             walk = Walk(answer, derived)
             walk.run(body)
@@ -320,8 +359,8 @@ def test_day4_without_a_reset_finishes_whatever_the_answer(
 ) -> None:
     walk = Walk(answer, derived, gates=False)
 
-    assert walk.run(tree), f"{label} cannot finish a run that resets nothing"
-    assert "-1" not in walk.exits
+    assert walk.run(tree) is not None, f"{label} cannot finish a run that resets nothing"
+    assert "-1" not in walk.failures
 
 
 @pytest.mark.parametrize("answer", UNCONFIRMED)
@@ -335,15 +374,18 @@ def test_day4_with_a_reset_and_no_y_never_finishes(
 ) -> None:
     walk = Walk(answer, derived, gates=True)
 
-    assert not walk.run(tree)
-    assert "0" not in walk.exits
+    assert walk.run(tree) is None
+    assert "-1" in walk.failures
 
 
 def test_the_old_confirmation_forms_are_gone() -> None:
-    """The old forms let some answers through or failed without -1."""
+    """The old forms let some answers through, failed without -1, or exited with
+    -1 and so showed Fixed."""
     old = re.compile(
         r'elseif \{\(parameter "\w+"\) is "n"\}'
         r'|continue if \{+parameter "(?:restart|confirmRestart)" of action'
+        r"|^[ \t]*exit -1[ \t]*$",
+        re.M,
     )
     for path in TASKS.rglob("*.bes"):
         assert not old.search(path.read_text(encoding="utf-8")), path.name

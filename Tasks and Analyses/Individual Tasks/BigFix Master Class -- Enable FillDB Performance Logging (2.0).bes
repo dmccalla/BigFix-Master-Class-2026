@@ -691,7 +691,9 @@ endif
 
 else
 	// Only Y or y confirms. Any other answer stops here with -1 (Health Check rule of 12-24-2026).
-	exit -1
+	// A bare exit -1 reports the action as Fixed. A process that returns -1 and a failed continue if report Failed with -1 (lab, 12-24-2026).
+	waithidden cmd.exe /C exit -1
+	continue if {exit code of action = 0}
 endif]]></ActionScript>
 		</DefaultAction>
 	</Task>

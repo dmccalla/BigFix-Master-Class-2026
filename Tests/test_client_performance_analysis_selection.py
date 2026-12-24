@@ -22,17 +22,17 @@ from defusedxml import ElementTree as ET
 
 PROJECT = Path(__file__).resolve().parents[1]
 CONTENT_ROOT = PROJECT
-ANALYSIS_TITLE = "BigFix Master Class -- Client Performance Counters - Basic (2.0)"
+ANALYSIS_TITLE = "BigFix Master Class -- Client Performance Counters - Basic (2.5)"
 PRODUCT_TITLES = (
-    "BigFix Platform " + "Health Check -- Client Performance Counters - Basic (2.0)",
-    "BigFix Master Class -- Client Performance Counters - Basic (2.0)",
-    "TA Health Check -- Client Performance Counters - Basic (2.0)",
+    "BigFix Platform " + "Health Check -- Client Performance Counters - Basic (2.5)",
+    "BigFix Master Class -- Client Performance Counters - Basic (2.5)",
+    "TA Health Check -- Client Performance Counters - Basic (2.5)",
 )
 TASKS = (
     CONTENT_ROOT
     / "Tasks and Analyses"
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.0).bes",
+    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes",
 )
 SOURCES = (PROJECT / "Utilities" / "query_properties.ps1", *TASKS)
 
@@ -203,7 +203,8 @@ def test_all_three_analyses_active_are_recognized_regardless_of_site(page, task,
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda path: path.name)
 @pytest.mark.parametrize(
-    "condition", ["inactive", "missing", "renamed", "older_version", "not_analysis"]
+    "condition",
+    ["inactive", "missing", "renamed", "older_version", "first_version", "not_analysis"],
 )
 def test_other_active_products_cannot_satisfy_the_current_analysis_check(
     page, task, condition
@@ -216,8 +217,10 @@ def test_other_active_products_cannot_satisfy_the_current_analysis_check(
         analyses.remove(target)
     elif condition == "renamed":
         target["name"] = "Renamed Client Analysis"
+    elif condition == "first_version":
+        target["name"] = target["name"].replace("(2.5)", "(1.0)")
     elif condition == "older_version":
-        target["name"] = target["name"].replace("(2.0)", "(1.0)")
+        target["name"] = target["name"].replace("(2.5)", "(2.0)")
     else:
         target["analysis"] = False
     assert not _active(page, task, analyses)

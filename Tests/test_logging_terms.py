@@ -55,7 +55,7 @@ PREFIX = Counter(t.split(" -- ")[0] for t in TITLES.values() if " -- " in t).mos
     1
 )[0][0]
 ENABLES = [
-    p for p, t in TITLES.items() if re.search(r" -- Enable .*Logging \(2\.0\)$", t)
+    p for p, t in TITLES.items() if re.search(r" -- Enable .*Logging \(2\.5\)$", t)
 ]
 POSTS = [
     p
@@ -101,7 +101,7 @@ def test_post_titles(task):
     title = TITLES[task]
     assert re.fullmatch(
         re.escape(PREFIX)
-        + r" -- POST HEALTH CHECK ONLY - Reset [A-Za-z ]+ Logging to Factory Defaults \(2\.0\)",
+        + r" -- POST HEALTH CHECK ONLY - Reset [A-Za-z ]+ Logging to Factory Defaults \(2\.5\)",
         title,
     )
     assert "WARNING" not in title
@@ -110,7 +110,7 @@ def test_post_titles(task):
 @pytest.mark.parametrize("task", RESTORES, ids=lambda p: p.stem[-50:])
 def test_restore_titles(task):
     assert re.fullmatch(
-        re.escape(PREFIX) + r" -- Restore Custom [A-Za-z ]+ Settings \(2\.0\)",
+        re.escape(PREFIX) + r" -- Restore Custom [A-Za-z ]+ Settings \(2\.5\)",
         TITLES[task],
     )
 

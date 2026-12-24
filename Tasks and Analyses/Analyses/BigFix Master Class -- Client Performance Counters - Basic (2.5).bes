@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
 	<Analysis>
-		<Title>BigFix Master Class -- Client Performance Counters - Basic (2.0)</Title>
+		<Title>BigFix Master Class -- Client Performance Counters - Basic (2.5)</Title>
 		<Description><![CDATA[
 <STYLE>
 .hc-wrap{font-family:'Segoe UI',sans-serif;width:860px;padding:2px 2px 20px;color:#000032}
@@ -73,6 +73,7 @@
 <DIV class=hc-sec><FONT color=#000000 size=2></FONT>&nbsp;</DIV></DIV>
 <P><script>function hcToggle(){var n=document.getElementById('hcNotes'),g=document.getElementById('hcTog');var o=n.style.display!=='none';n.style.display=o?'none':'block';g.innerHTML=(o?'[+]':'[-]')+' Full description &amp; deployment notes';}</script> </P>
 <DIV class=hc-sec>Version and Release Notes</DIV>
+<DIV style="FONT-SIZE: 14px"><STRONG>Version 2.5</STRONG></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>2.0 - Added command polling, FastHashVerify, total physical CPU core count, CPU idle, and the BigFix 11.0.7 client multicore setting.</FONT></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>1.0 - Initial version.</FONT></DIV></DIV>]]></Description>
 		<Relevance>true</Relevance>

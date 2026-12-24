@@ -18,7 +18,7 @@ LOCAL_TASKS = ROOT / "Tasks and Analyses"
 LOCAL_COLLECTORS = (
     LOCAL_TASKS
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Deployment Information (2.0).bes",
+    / "BigFix Master Class -- Collect Deployment Information (2.5).bes",
 )
 
 

@@ -22,7 +22,7 @@
       "steps": [
         {
           "name": "collect-all-sections",
-          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Collect Deployment Information (2.0).bes",
+          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Collect Deployment Information (2.5).bes",
           "parameters": {
             "rootServerName": "BFROOT1.dmc.lab",
             "generateLogFiles": "0",
@@ -159,7 +159,7 @@
       "steps": [
         {
           "name": "collect-all-sections",
-          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Collect Deployment Information (2.0).bes",
+          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Collect Deployment Information (2.5).bes",
           "parameters": {
             "rootServerName": "BFROOT1.dmc.lab",
             "generateLogFiles": "1",

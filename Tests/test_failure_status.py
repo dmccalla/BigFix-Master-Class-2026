@@ -36,7 +36,7 @@ TASKS = next(
 
 # Bare exits with a code other than 0, per task file, on 12-24-2026.
 BASELINE = {
-    "BigFix Master Class -- Collect Deployment Information (2.0).bes": 188,
+    "BigFix Master Class -- Collect Deployment Information (2.5).bes": 188,
 }
 
 CREATEFILE = re.compile(r"^createfile until (\S+)")

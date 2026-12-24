@@ -22,7 +22,7 @@ TASK = (
     PROJECT
     / "Tasks and Analyses"
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.0).bes"
+    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes"
 )
 SOURCES = (PROJECT / "Utilities" / "query_properties.ps1", TASK)
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
 	<Fixlet>
-		<Title>BigFix Master Class -- Set CPU Utilization to 2% on Windows Multi-Core Systems (2.0)</Title>
+		<Title>BigFix Master Class -- Set CPU Utilization to 2% on Windows Multi-Core Systems (2.5)</Title>
 		<Description><![CDATA[
 <STYLE>
 .hc-wrap{font-family:'Segoe UI',sans-serif;width:860px;padding:2px 2px 20px;color:#000032}
@@ -26,7 +26,7 @@
 <DIV class=hc-h1>Set CPU Utilization to 2% on Windows Multi-Core Systems</DIV>
 <DIV class=hc-rule style="HEIGHT: 3px; WIDTH: 851px">&nbsp;</DIV>
 <DIV class=hc-lead><FONT color=#000000>Sets WorkIdle and SleepIdle on multi-core computers so the BigFix client uses about 2 percent of total CPU across all cores. </FONT></DIV>
-<DIV class=hc-lead><FONT color=#000000><FONT color=#000000 size=2><STRONG>BigFix 11.0.7 added a setting for CPU use on multi-core systems (including non-Windows). See the "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.0)" fixlet.</STRONG></FONT></DIV></FONT>
+<DIV class=hc-lead><FONT color=#000000><FONT color=#000000 size=2><STRONG>BigFix 11.0.7 added a setting for CPU use on multi-core systems (including non-Windows). See the "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.5)" fixlet.</STRONG></FONT></DIV></FONT>
 <DIV class=hc-banner>
 <DIV class=hc-bannerhd>READ BEFORE YOU RUN</DIV>
 <TABLE style="WIDTH: 830px; BORDER-COLLAPSE: collapse; TABLE-LAYOUT: fixed">
@@ -52,6 +52,7 @@
 <DIV class=hc-sec>Supported Platforms</DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>All Windows BigFix client platforms with more than one CPU core.</FONT></DIV><BR>
 <DIV class=hc-sec>Version and Release Notes</DIV>
+<DIV style="FONT-SIZE: 14px"><STRONG>Version 2.5</STRONG></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>2.0 - Version bump.</FONT></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>1.0 - Initial version.</FONT></DIV><script> document.body.ontakeaction = function(event) {
      if (event.contentID == 'Action1') {

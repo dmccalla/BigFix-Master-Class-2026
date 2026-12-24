@@ -28,7 +28,7 @@ SITE = next(
     for parent in Path(__file__).resolve().parents
     if (parent / "Tasks and Analyses").is_dir()
 )
-ENABLE = next(SITE.rglob("*Enable FillDB Performance Logging (2.0).bes"))
+ENABLE = next(SITE.rglob("*Enable FillDB Performance Logging (2.5).bes"))
 KEY = r"HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB"
 # The two values that decide whether a performance log is written.
 NAMES = ("EnablePerformanceLogging", "PerformanceDataPath")

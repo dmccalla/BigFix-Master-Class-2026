@@ -51,7 +51,7 @@ PREFIX = Counter(t.split(" -- ")[0] for t in TITLES if " -- " in t).most_common(
 QUOTED = re.compile(
     r'(?:"|<strong>)('
     + re.escape(PREFIX)
-    + r' -- (?:POST HEALTH CHECK ONLY - |Restore Custom )[^"<>]*?\(2\.0\))(?:"|</strong>)'
+    + r' -- (?:POST HEALTH CHECK ONLY - |Restore Custom )[^"<>]*?\(2\.5\))(?:"|</strong>)'
 )
 # The title holds quoted relevance, so the match runs to the restart notice that ends it.
 STATUS = re.compile(r'Check the status of the scheduled action "(.*? SERVICE\))"\.')
@@ -66,7 +66,7 @@ def test_quoted_task_titles_exist(task):
 
 def test_every_logging_enable_names_its_post_and_restore_tasks():
     enables = [
-        p for p in TASKS if re.search(r" -- Enable .*Logging \(2\.0\)\.bes$", p.name)
+        p for p in TASKS if re.search(r" -- Enable .*Logging \(2\.5\)\.bes$", p.name)
     ]
     assert enables
     for task in enables:

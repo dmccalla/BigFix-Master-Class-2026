@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
 	<Task>
-		<Title>BigFix Master Class -- Setup and Run Perfmon Counters (2.0)</Title>
+		<Title>BigFix Master Class -- Setup and Run Perfmon Counters (2.5)</Title>
 		<Description><![CDATA[
 <STYLE>
 .hc-wrap{font-family:'Segoe UI',Tahoma,Arial,sans-serif;width:860px;padding:2px 2px 20px;color:#000032}
@@ -89,6 +89,7 @@ function hcToggle(){var n=document.getElementById('hcNotes'),g=document.getEleme
 <DIV class=hc-sec>Action log note</DIV>
 <DIV style="FONT-SIZE: 14px"><FONT size=2>An action log line showing <TT>Exit Code=1</TT> is not automatically a failure in this task. Windows <TT>xcopy</TT> returns 0 for a successful copy and 1 when no matching files were found; 1 is acceptable only when those files are optional. <TT>mkdir</TT> uses 1 when the folder already exists. Verify the command and the expected output before treating the action as failed. Nonzero results from other commands generally indicate a problem.</FONT></DIV>
 <DIV class=hc-sec>Version and Release Notes</DIV>
+<DIV style="FONT-SIZE: 14px"><STRONG>Version 2.5</STRONG></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>2.0 - Expanded Perfmon targeting to all supported BigFix role servers and SQL Server hosts.</FONT></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>1.0 - Initial version.</FONT></DIV></DIV>]]></Description>
 		<Relevance>(if exists property "in proxy agent context" then (not in proxy agent context) else true)</Relevance>

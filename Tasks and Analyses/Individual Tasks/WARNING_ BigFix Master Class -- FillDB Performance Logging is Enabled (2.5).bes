@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
 	<Fixlet>
-		<Title>BigFix Master Class -- Restore Custom FillDB Performance Logging Settings (2.0)</Title>
+		<Title>BigFix Master Class -- Restore Custom FillDB Performance Logging Settings (2.5)</Title>
 		<Description><![CDATA[
 <style>
 .task { color: #000032; font: 16px/1.42 Aptos, "Segoe UI", Arial, sans-serif; word-wrap: break-word; margin: 0 0 20px 0; }
@@ -99,7 +99,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <h2>Collection options</h2>
 <div class="body">
 <p>Run once on the selected host. Enter Y to confirm.</p>
-<p>For factory defaults, use <strong>BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.0)</strong> instead.</p></div></div>
+<p>For factory defaults, use <strong>BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.5)</strong> instead.</p></div></div>
 <div class="block toggle">
 <button type="button" id="toggle" aria-expanded="false" aria-controls="resHelp" onclick="var t=document.getElementById('resHelp');var expand=t.style.display=='none';t.style.display=expand?'block':'none';this.setAttribute('aria-expanded',expand?'true':'false');this.innerHTML=(expand?'[-] ':'[+] ')+'Results and troubleshooting';">[+] Results and troubleshooting</button>
 <div class="help" id="resHelp" style="display:none">
@@ -115,6 +115,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <li>On Windows, check the Client log and <code>%ProgramData%\MasterClassWorkbench\ServiceTransitions.log</code>.</li></ul></div></div>
 <div class="block">
 <h2>Version and release notes</h2>
+<p class="version"><strong>Version 2.5</strong></p>
 <p class="version"><strong>2.0</strong>Restores only the settings saved by the collection. It no longer resets other logging to defaults. Converted from a task to a fixlet, since it reports a setting to fix rather than an action to run.</p>
 <p class="version next"><strong>1.0</strong>Initial version.</p></div></div>
 <script>

@@ -13,7 +13,7 @@ TASK = (
     Path(__file__).resolve().parents[1]
     / "Tasks and Analyses"
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Deployment Information (2.0).bes"
+    / "BigFix Master Class -- Collect Deployment Information (2.5).bes"
 )
 
 

@@ -13,7 +13,7 @@ FIXLET = (
     Path(__file__).resolve().parents[1]
     / "Tasks and Analyses"
     / "Individual Tasks"
-    / "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.0).bes"
+    / "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.5).bes"
 )
 
 
@@ -23,7 +23,7 @@ def test_client_cpu_multicore_scaling_fixlet_is_a_reusable_1107_fixlet() -> None
 
     assert fixlet is not None
     assert fixlet.findtext("Title") == (
-        "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.0)"
+        "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.5)"
     )
     assert fixlet.findtext("Category") == "BigFix Master Class"
     assert fixlet.findtext("Domain") == "BES "

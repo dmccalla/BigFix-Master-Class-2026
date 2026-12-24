@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Updated collection tasks and analyses to 2.5. Import the matching analyses
+  with the tasks. Collectors look up the analyses by their full titles.
+
 - Updated the FillDB performance logging task descriptions.
   The header shows the target, API credential requirements and service restart conditions.
   The forms explain where to find the logs and when to restore custom settings.

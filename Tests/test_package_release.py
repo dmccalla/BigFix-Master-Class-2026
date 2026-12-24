@@ -150,7 +150,7 @@ def package_fixture():
             "Docs/User Guide/Master_Class_Workbench_User_Guide_2.2.pdf",
             "Docs/Lab Guide/lab.pdf",
             "Tasks and Analyses/Individual Tasks/WARNING_ BigFix Master Class -- "
-            "POST HEALTH CHECK ONLY - FillDB Performance Logging Set to Non-Default (2.0).bes",
+            "POST HEALTH CHECK ONLY - FillDB Performance Logging Set to Non-Default (2.5).bes",
         ]
         for relative in files:
             path = root / relative

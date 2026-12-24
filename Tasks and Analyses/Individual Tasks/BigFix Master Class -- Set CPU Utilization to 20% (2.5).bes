@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
 	<Task>
-		<Title>BigFix Master Class -- Set CPU Utilization to 20% (2.0)</Title>
+		<Title>BigFix Master Class -- Set CPU Utilization to 20% (2.5)</Title>
 		<Description><![CDATA[
 <STYLE>
 .hc-wrap{font-family:'Segoe UI',sans-serif;width:860px;padding:2px 2px 20px;color:#000032}
@@ -27,7 +27,7 @@
 <DIV class=hc-rule style="HEIGHT: 3px; WIDTH: 851px">&nbsp;</DIV>
 <DIV class=hc-lead><FONT color=#000000>Sets the BigFix client to use up to 20 percent of one CPU core so it works faster. WorkIdle becomes 100 and SleepIdle becomes 400. This is an older method of increasing CPU utilization and is included for those already familiar with it.</FONT></DIV>
 <DIV class=hc-lead>
-<DIV class=hc-lead><FONT color=#000000><FONT color=#000000 size=2><STRONG>BigFix 11.0.7 added a setting for CPU use on multi-core systems (including non-Windows). See the "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.0)" fixlet.</STRONG></FONT></DIV></FONT></DIV>
+<DIV class=hc-lead><FONT color=#000000><FONT color=#000000 size=2><STRONG>BigFix 11.0.7 added a setting for CPU use on multi-core systems (including non-Windows). See the "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.5)" fixlet.</STRONG></FONT></DIV></FONT></DIV>
 <DIV class=hc-banner>
 <DIV class=hc-bannerhd>READ BEFORE YOU RUN</DIV>
 <TABLE style="WIDTH: 830px; BORDER-COLLAPSE: collapse; TABLE-LAYOUT: fixed">
@@ -52,6 +52,7 @@
 <DIV class=hc-sec>Supported Platforms</DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>All BigFix client platforms.</FONT></DIV><BR>
 <DIV class=hc-sec>Version and Release Notes</DIV>
+<DIV style="FONT-SIZE: 14px"><STRONG>Version 2.5</STRONG></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>2.0 - Version bump.</FONT></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>1.0 - Initial version.</FONT></DIV><script> document.body.ontakeaction = function(event) {
      if (event.contentID == 'Action5') {
@@ -97,7 +98,7 @@
 // On an 8-core machine the total system impact is roughly 2.5% total CPU.
 
 // BigFix 11.0.7 and later also has the setting _BESClient_Resource_ScaleWorkTimeWithCPUCores.
-// The task BigFix Master Class -- Enable Client CPU Multicore Scaling (2.0) sets it.
+// The task BigFix Master Class -- Enable Client CPU Multicore Scaling (2.5) sets it.
 continue if {not locked of action lock state} 
 
 setting "_BESClient_Resource_WorkIdle"="100" on "{parameter "action issue date" of action}" for client

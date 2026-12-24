@@ -238,7 +238,7 @@ def test_embedded_helper_matches_reviewable_source():
 
     task = next(
         (ROOT / "Tasks and Analyses/Individual Tasks").glob(
-            "* -- Collect Deployment Information (2.0).bes"
+            "* -- Collect Deployment Information (2.5).bes"
         )
     )
     script = ET.parse(task).findtext(".//ActionScript")

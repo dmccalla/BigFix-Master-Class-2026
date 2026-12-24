@@ -32,7 +32,7 @@ SITE = next(
 TASKS = sorted(
     p
     for p in SITE.rglob("*.bes")
-    if p.name.endswith("Collect Deployment Information (2.0).bes")
+    if p.name.endswith("Collect Deployment Information (2.5).bes")
     or "Day 1 - Deployment Data Collection" in p.name
 )
 STEP = re.compile(r"^// (DI-\d+)\s+(.*)$")

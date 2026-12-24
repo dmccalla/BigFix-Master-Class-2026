@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BES xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="BES.xsd">
 	<Task>
-		<Title>BigFix Master Class -- Enable FillDB Performance Logging (2.0)</Title>
+		<Title>BigFix Master Class -- Enable FillDB Performance Logging (2.5)</Title>
 		<Description><![CDATA[
 <style>
 .task { color: #000032; font: 16px/1.42 Aptos, "Segoe UI", Arial, sans-serif; word-wrap: break-word; margin: 0 0 20px 0; }
@@ -108,11 +108,11 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <div class="option"><b><label for="fillDBPerfLogsDuration">Logging duration (hours)</label></b>
 <div class="entry"><INPUT id=fillDBPerfLogsDuration class=hc-in value=24></div>
 <p>Enter up to 168 hours. Unless you select the option below, the task resets logging to factory defaults when this period ends. The service restarts only if the reset changes a setting or a previous restart is still pending.</p><label for="fillDBPerfLogsNoDisable"><INPUT onclick=toggleDurationFields(this.checked) id=fillDBPerfLogsNoDisable type=checkbox value=noduration name=fillDBPerfLogsNoDisable UNCHECKED> Do Not Automatically Reset Logging to Factory Defaults</label>
-<p>If selected, run <strong>BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.0)</strong> when collection ends.</p></div>
+<p>If selected, run <strong>BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.5)</strong> when collection ends.</p></div>
 <div class="option">
 <h3>After reset</h3>
 <p>The task clears the path to <code>FillDBperf.log</code>. FillDB stops writing the performance log. The file size limit returns to 100 MB.</p>
-<p>After the reset, run <strong>BigFix Master Class -- Restore Custom FillDB Performance Logging Settings (2.0)</strong> only if the customer wants their custom settings back.</p></div>
+<p>After the reset, run <strong>BigFix Master Class -- Restore Custom FillDB Performance Logging Settings (2.5)</strong> only if the customer wants their custom settings back.</p></div>
 <div class="option">
 <h3>Connection settings</h3>
 <p>The scheduled reset requires Root Server API access. Use a BigFix Master Operator account. If you use SAML, the account must be local to BigFix.</p>
@@ -146,6 +146,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <li><a href="https://help.hcltechsw.com/bigfix/11.0/platform/Platform/Installation/c_logfiles.html" rel="noopener noreferrer" target="_blank">FillDB logging settings</a></li></ul></div></div>
 <div class="block">
 <h2>Version and release notes</h2>
+<p class="version"><strong>Version 2.5</strong></p>
 <p class="version"><strong>2.0</strong>Updated FillDB performance logging controls and scheduled reset guidance.</p>
 <p class="version next"><strong>1.0</strong>Initial version.</p></div></div>
 <script>
@@ -495,7 +496,7 @@ Log Type: FillDB performance logging
 
 Logging returns to factory defaults when the Health Check resets it. The reset removes this notice.
 
-If collection is complete and logging has not been reset, run the "BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.0)" task in the BigFix Console. Delete this notice if it remains after a successful reset.
+If collection is complete and logging has not been reset, run the "BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.5)" task in the BigFix Console. Delete this notice if it remains after a successful reset.
 _HC_FILLDB_PERFORMANCE_MOVED_EOF_
 
 move __createfile "{(preceding text of last "\" of (concatenation "" of values of settings "__FillDB_Perf_Logs_Path_Original" of client)) & "\_HEALTHCHECK_FILLDB_PERFORMANCE_LOGS_MOVED_README.txt"}"
@@ -529,7 +530,7 @@ endif
 
 if {parameter "fillDBPerfLogsNoDisable" as integer = -1}
 waithidden cmd.exe /C echo An automatic reset to factory defaults was not selected. Reset FillDB Performance logging to factory defaults when collection ends. >> "{parameter "fillDBPerfLogsFolder" & "\HEALTHCHECK_FILLDB_PERF_README.txt"}" 
-waithidden cmd.exe /C echo If the customer requests the original logging settings, run "BigFix Master Class -- Restore Custom FillDB Performance Logging Settings (2.0)". >> "{parameter "fillDBPerfLogsFolder" & "\HEALTHCHECK_FILLDB_PERF_README.txt"}"
+waithidden cmd.exe /C echo If the customer requests the original logging settings, run "BigFix Master Class -- Restore Custom FillDB Performance Logging Settings (2.5)". >> "{parameter "fillDBPerfLogsFolder" & "\HEALTHCHECK_FILLDB_PERF_README.txt"}"
 elseif {parameter "fillDBPerfLogsNoDisable" as integer != -1}
 waithidden cmd.exe /C echo An automatic reset to factory defaults was selected. Check the status of the scheduled action "BigFix Master Class -- Reset FillDB Performance Logging to Factory Defaults on {computer name} at {(((month of it as two digits & "/" & day_of_month of it as two digits & "/" & year of it as string) of date(local time zone) of it) & " " & ((two digit hour of it as string & ":" & two digit minute of it as string) of time(local time zone) of it) & " " & (local time zone as string)) of (now + (parameter "fillDBPerfLogsDuration" as integer * hour))} (MAY RESTART BES FILLDB SERVICE)". >> "{parameter "fillDBPerfLogsFolder" & "\HEALTHCHECK_FILLDB_PERF_README.txt"}" 
 

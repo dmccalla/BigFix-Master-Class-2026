@@ -19,19 +19,19 @@ from defusedxml import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / "Tasks and Analyses" / "Individual Tasks"
 FILES = {
-    "agent": "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.0).bes",
-    "filldb": "BigFix Master Class -- Enable FillDB Performance Logging (2.0).bes",
+    "agent": "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes",
+    "filldb": "BigFix Master Class -- Enable FillDB Performance Logging (2.5).bes",
 }
-ANALYSIS_TITLE = "BigFix Master Class -- Client Performance Counters - Basic (2.0)"
+ANALYSIS_TITLE = "BigFix Master Class -- Client Performance Counters - Basic (2.5)"
 
 STUBS = r"""() => {
     window.calls = []; window.dialogs = [];
     window.scenario = {master: true, windows: true, busy: false};
 
     window.analysisCatalog = [
-        'BigFix Platform ' + 'Health Check -- Client Performance Counters - Basic (2.0)',
-        'BigFix Master Class -- Client Performance Counters - Basic (2.0)',
-        'TA Health Check -- Client Performance Counters - Basic (2.0)'
+        'BigFix Platform ' + 'Health Check -- Client Performance Counters - Basic (2.5)',
+        'BigFix Master Class -- Client Performance Counters - Basic (2.5)',
+        'TA Health Check -- Client Performance Counters - Basic (2.5)'
     ].map(name => ({name, site: 'actionsite', custom: false, active: true}));
     window.EvaluateRelevance = q => {
         if (q === 'master flag of current console user') return scenario.master ? 'True' : 'False';

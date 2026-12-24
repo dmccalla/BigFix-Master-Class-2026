@@ -16,8 +16,8 @@ ROOT = next(
 )
 TASKS = ROOT / "Tasks and Analyses"
 FILES = tuple(
-    (TASKS / "Individual Tasks").glob("* -- Collect Deployment Information (2.0).bes")
-) + tuple((TASKS / "Combined").glob("* -- Day 1 - Deployment Data Collection (2.0).bes"))
+    (TASKS / "Individual Tasks").glob("* -- Collect Deployment Information (2.5).bes")
+) + tuple((TASKS / "Combined").glob("* -- Day 1 - Deployment Data Collection (2.5).bes"))
 LOG_GUARD = 'if {(parameter "generateLogFiles" | "0") = "1"}'
 
 

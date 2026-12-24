@@ -14,13 +14,13 @@ import pytest
 from defusedxml import ElementTree as ET
 
 PROJECT = Path(__file__).resolve().parents[1]
-ANALYSIS_TITLE = "BigFix Master Class -- Client Performance Counters - Basic (2.0)"
+ANALYSIS_TITLE = "BigFix Master Class -- Client Performance Counters - Basic (2.5)"
 SOURCES = (
     PROJECT / "Utilities" / "query_properties.ps1",
     PROJECT
     / "Tasks and Analyses"
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.0).bes",
+    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes",
 )
 
 

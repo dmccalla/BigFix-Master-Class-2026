@@ -27,7 +27,7 @@
       "steps": [
         {
           "name": "enable-without-auto-disable",
-          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Enable FillDB Performance Logging (2.0).bes",
+          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Enable FillDB Performance Logging (2.5).bes",
           "parameters": {
             "restart": "Y",
             "rootServerName": "BFROOT1.dmc.lab",
@@ -66,7 +66,7 @@
         },
         {
           "name": "manual-disable",
-          "task_file": "Tasks and Analyses/Individual Tasks/WARNING_ BigFix Master Class -- FillDB Performance Logging is Enabled (2.0).bes",
+          "task_file": "Tasks and Analyses/Individual Tasks/WARNING_ BigFix Master Class -- FillDB Performance Logging is Enabled (2.5).bes",
           "parameters": {
             "restart": "Y"
           },
@@ -114,7 +114,7 @@
       "steps": [
         {
           "name": "enable-and-auto-disable",
-          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Enable FillDB Performance Logging (2.0).bes",
+          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Enable FillDB Performance Logging (2.5).bes",
           "parameters": {
             "restart": "Y",
             "rootServerName": "BFROOT1.dmc.lab",
@@ -190,7 +190,7 @@
       "steps": [
         {
           "name": "enable-without-auto-disable",
-          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Enable FillDB Performance Logging (2.0).bes",
+          "task_file": "Tasks and Analyses/Individual Tasks/BigFix Master Class -- Enable FillDB Performance Logging (2.5).bes",
           "parameters": {
             "restart": "Y",
             "rootServerName": "BFROOT1.dmc.lab",
@@ -229,7 +229,7 @@
         },
         {
           "name": "reset-to-defaults",
-          "task_file": "Tasks and Analyses/Individual Tasks/WARNING_ BigFix Master Class -- POST HEALTH CHECK ONLY - FillDB Performance Logging Set to Non-Default (2.0).bes",
+          "task_file": "Tasks and Analyses/Individual Tasks/WARNING_ BigFix Master Class -- POST HEALTH CHECK ONLY - FillDB Performance Logging Set to Non-Default (2.5).bes",
           "parameters": {
             "restart": "Y"
           },

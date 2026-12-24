@@ -23,7 +23,7 @@ TASK = (
     PROJECT
     / "Tasks and Analyses"
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.0).bes"
+    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes"
 )
 SAMPLE = PROJECT / "SampleData" / "BigFix Master Class 2026" / "Client_Loop"
 

@@ -26,7 +26,7 @@ CONTENT_ROOT = PROJECT if (PROJECT / "Tasks and Analyses").exists() else PROJECT
 def test_collector_embeds_this_helper() -> None:
     tasks = list(
         (CONTENT_ROOT / "Tasks and Analyses" / "Individual Tasks").glob(
-            "*Collect Client Performance Counter Analysis Data (2.0).bes"
+            "*Collect Client Performance Counter Analysis Data (2.5).bes"
         )
     )
     combined = CONTENT_ROOT / "Tasks and Analyses" / "Combined"

@@ -689,7 +689,8 @@ waithidden powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$HCStep='
 continue if {exit code of action = 0}
 endif
 
-elseif {(parameter "res") is "n"}
+else
+	// Only Y or y confirms. Any other answer stops here with -1 (Health Check rule of 12-24-2026).
 	exit -1
 endif]]></ActionScript>
 		</DefaultAction>

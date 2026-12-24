@@ -152,6 +152,9 @@ setting delete "__FillDB_Perf_Logs_Expiration" on "{now}" for client
 setting delete "__FillDB_Perf_Logs_Capture_ID" on "{now}" for client
 // HC-RESET END filldbperf
 
+else
+	// Only Y or y confirms. Any other answer stops here with -1 (Health Check rule of 12-24-2026).
+	exit -1
 endif
 ]]></ActionScript>
 			<SuccessCriteria Option="RunToCompletion"></SuccessCriteria>

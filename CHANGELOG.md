@@ -5,6 +5,13 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Results now go to the same drive the BigFix Client is installed on. The driveLetter
+  parameter sets that drive in every task. It falls back to C: when
+  BESClient.exe is not found. A consultant can still change it. An override
+  must be made in every task.
+  - Setup and Run Perfmon Counters now falls back to C: when BESClient.exe is
+    not found. Before, that case failed the action.
+
 - Collect Deployment Information now labels two answers by what their
   queries count. The queries are unchanged.
   - DI-055 now reads "Number of relays that have not reported within the

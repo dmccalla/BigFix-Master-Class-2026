@@ -43,7 +43,7 @@
 <DIV class=hc-warn><FONT size=2><B>Performance Warning:</B> This task can run from a few minutes in small or lab deployments to multiple hours in large, busy, or slow production deployments. It adds load on the Web Reports server handling <TT>/api/query</TT> calls, so it is best run during off-peak hours.</FONT></DIV>
 <DIV class=hc-note><FONT size=2><B>Runtime guide:</B> With all options selected this task runs 183 individual <TT>/api/query</TT> calls, plus 2 admin API calls and the initial login. Runtime depends on endpoint count, relay count, action history, content/site/property volume, activated analyses, and server/API/database performance. The <I>Pause between API queries</I> option below defaults to 5 seconds; increasing the pause lowers burst load but adds roughly that many seconds per API query.</FONT></DIV>
 <div onclick="hcToggle()" id="hcTog" class="hc-toggle" tabindex="0" role="button" aria-expanded="false">[+] Output and troubleshooting</div>
-<div id="hcNotes" class="hc-body" style="display:none"><p><font size="2">Results are saved under C:\BigFix_Master_Class\Platform\Results\Deployment_Information. Previous results are backed up before collection. The task reads existing deployment data through the REST API and local root server checks; it does not run collection actions on relays or clients.</font></p><p><font size="2">Diagnostics are saved even when readable logs are off. If the action fails or finishes with incomplete data, review the summary text file in Diagnostics before rerunning. Successful captures are retained when a later query fails. Review collected data before sharing it.</font></p></div>
+<div id="hcNotes" class="hc-body" style="display:none"><p><font size="2">Results are saved under \BigFix_Master_Class\Platform\Results\Deployment_Information on the same drive the BigFix Client is installed on. Previous results are backed up before collection. The task reads existing deployment data through the REST API and local root server checks; it does not run collection actions on relays or clients.</font></p><p><font size="2">Diagnostics are saved even when readable logs are off. If the action fails or finishes with incomplete data, review the summary text file in Diagnostics before rerunning. Successful captures are retained when a later query fails. Review collected data before sharing it.</font></p></div>
 <div class="hc-sec">User Input and Parameters</div>
 <div class="hc-form">
 <p>Credentials use secure parameters.</p>
@@ -182,7 +182,9 @@ hcSync();</script><script>document.getElementById('hcTog').onkeydown=function(e)
 //*
 //* ====================================================================================================>
 
-parameter "driveLetter" = "C:"
+// driveLetter is the drive that holds the BigFix Client, or C: when BESClient.exe is not found.
+// To keep the results on another drive, set it here and in every other task (Health Check rule of 12-23-2026).
+parameter "driveLetter" = "{if (exists regapp "BESClient.exe") then (name of drive of regapp "BESClient.exe") else "C:"}"
 parameter "checkType" = "Platform"
 parameter "rootFolder" = "{parameter "driveLetter" & "\BigFix_Master_Class\" & parameter "checkType"}"
 parameter "cliFolder" = "{value "EnterpriseServerFolder" of key "HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\BigFix\Enterprise Server" of native registry as string & "IEM CLI"}"

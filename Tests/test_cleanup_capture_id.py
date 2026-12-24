@@ -38,6 +38,11 @@ SITE = next(
 )
 TASKS = sorted(SITE.rglob("*.bes"))
 Q = r'(?:"|&quot;)'
+# The default results drive: the drive that holds the BigFix Client, or C:.
+CLIENT_DRIVE = (
+    'parameter "driveLetter" = "{if (exists regapp "BESClient.exe") then '
+    '(name of drive of regapp "BESClient.exe") else "C:"}"'
+)
 SET = re.compile(rf"^\s*setting {Q}(__\w+?)_Expiration{Q}\s*=")
 DELETE = re.compile(rf"^\s*setting delete {Q}(__\w+?)_Expiration{Q} on ")
 CLOSE = re.compile(r"</Relevance>|&lt;/Relevance&gt;")
@@ -110,7 +115,10 @@ def test_filldb_warning_fixlet_uses_the_drive_the_enable_task_writes_to():
         if "FillDB Performance Logging is Enabled" in p.name
         and p.name.startswith("WARNING")
     )
-    assert 'parameter "driveLetter" = "C:"' in task.read_text(encoding="utf-8-sig")
+    enable = next(p for p in TASKS if " -- Enable FillDB Performance Logging" in p.name)
+    # Both default to the drive that holds the BigFix Client (decision of 12-23-2026).
+    for path in (task, enable):
+        assert CLIENT_DRIVE in path.read_text(encoding="utf-8-sig"), path.name
 
 
 DATED = re.compile(

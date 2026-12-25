@@ -76,7 +76,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <div class="intro"><h1>Enable FillDB Performance Logging</h1></div>
 <div style="clear:both;height:1px;font-size:1px"></div></div>
 <table class="facts" role="presentation" cellspacing="0" cellpadding="0">
-<tr><td width="36%"><strong>Run on</strong><br>Windows Root Server</td><td width="31%" class="divider"><strong>API credentials</strong><br>Required for automatic reset</td><td width="33%" class="divider"><strong style="color:#854500">Service restart</strong><br>Yes, when logging starts</td></tr></table>
+<tr><td width="36%"><strong>Run on</strong><br>Windows Root Server</td><td width="31%" class="divider"><strong>API credentials</strong><br>Required for automatic reset</td><td width="33%" class="divider"><strong style="color:#854500">Service restart</strong><br>Required.<span style="font-weight:normal"> This task restarts the FillDB service.<br>No server reboot required.</span></td></tr></table>
 <div class="block">
 <h2>What the task does</h2>
 <div class="body">

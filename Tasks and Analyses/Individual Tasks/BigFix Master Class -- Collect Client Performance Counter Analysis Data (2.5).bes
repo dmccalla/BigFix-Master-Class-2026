@@ -36,7 +36,7 @@
 <DIV class=hc-lead><FONT color=#000000>
 <DIV class=hc-rule style="HEIGHT: 3px; WIDTH: 851px">&nbsp;</DIV></FONT></DIV>
 <DIV class=hc-banner>
-<DIV class=hc-bannerhd>READ BEFORE YOU RUN</DIV>
+<DIV class=hc-bannerhd>READ BEFORE YOU RUN</DIV><div class="hc-bcell" style="border-left:3px solid #17707f;margin:3px 0 6px"><b>Service restart</b><span>None. This task does not restart any services. No server reboot required.</span></div>
 <TABLE style="WIDTH: 830px; BORDER-COLLAPSE: collapse; TABLE-LAYOUT: fixed">
 <TBODY>
 <TR>

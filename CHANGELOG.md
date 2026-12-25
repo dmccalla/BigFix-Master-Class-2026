@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Classified service restarts as required, possible or unnecessary on task forms.
+  The summaries distinguish service restarts from server reboots.
+
 - Updated the exit code tables on 5 task forms. Each entry explains what
   happened and what to check before repeating the affected step.
 

@@ -28,7 +28,7 @@
 <DIV class=hc-lead><FONT color=#000000>Sets WorkIdle and SleepIdle on multi-core computers so the BigFix client uses about 2 percent of total CPU across all cores. </FONT></DIV>
 <DIV class=hc-lead><FONT color=#000000><FONT color=#000000 size=2><STRONG>BigFix 11.0.7 added a setting for CPU use on multi-core systems (including non-Windows). See the "BigFix Master Class -- Enable Client CPU Multicore Scaling (2.5)" fixlet.</STRONG></FONT></DIV></FONT>
 <DIV class=hc-banner>
-<DIV class=hc-bannerhd>READ BEFORE YOU RUN</DIV>
+<DIV class=hc-bannerhd>READ BEFORE YOU RUN</DIV><div class="hc-bcell" style="border-left:3px solid #17707f;margin:3px 0 6px"><b>Service restart</b><span>None. This task does not restart any services. No server reboot required.</span></div>
 <TABLE style="WIDTH: 830px; BORDER-COLLAPSE: collapse; TABLE-LAYOUT: fixed">
 <TBODY>
 <TR>

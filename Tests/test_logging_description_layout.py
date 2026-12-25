@@ -73,3 +73,31 @@ def test_live_logging_description(path):
         assert "apiPasswordConfirm" in controls.ids
         assert "TakeSecureFixletAction" in description
         assert 'type="password"' in description or "type=password" in description
+
+
+@pytest.mark.parametrize("path", sorted(SITE.rglob("*.bes")), ids=lambda p: p.stem[-52:])
+def test_restart_summary_matches_task(path):
+    item = ET.parse(path).getroot()[0]
+    if item.tag == "Analysis":
+        return
+    description = item.findtext("Description") or ""
+    title = (item.findtext("Title") or "").split(" -- ")[-1]
+    body = "\n".join(action.text or "" for action in item.iter("ActionScript"))
+
+    # An enable task can embed a conditional reset. Classify the action that
+    # runs now so a scheduled reset does not change the enable task summary.
+    if "Stop-Service" not in body:
+        expected = "None."
+    elif title.startswith("POST HEALTH CHECK ONLY"):
+        assert "_Reset_Pending" in body
+        expected = "Possible."
+    else:
+        expected = "Required."
+
+    assert description.count("No server reboot required.") == 1
+    summary = description.split("Service restart", 1)[1].split(
+        "No server reboot required.", 1
+    )[0]
+    assert summary.startswith(("</strong><br>" + expected, "</b><span>" + expected))
+    if expected == "Possible.":
+        assert "Plan for " in summary and "only if needed." in summary

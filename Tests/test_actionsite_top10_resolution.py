@@ -114,7 +114,7 @@ exit $LASTEXITCODE
         text=True,
         check=False,
     )
-    assert result.returncode == (2 if property_api_fails else 0), (
+    assert result.returncode == (108 if property_api_fails else 0), (
         result.stdout + result.stderr
     )
     with top10_csv.open(encoding="utf-8-sig", newline="") as handle:

@@ -304,7 +304,7 @@ hcSync();
 		<DownloadSize>0</DownloadSize>
 		<Source>HCL BigFix AVP and Professional Services</Source>
 		<SourceID></SourceID>
-		<SourceReleaseDate>2026-09-17</SourceReleaseDate>
+		<SourceReleaseDate>2026-12-28</SourceReleaseDate>
 		<CVENames></CVENames>
 		<SANSID></SANSID>
 		<MIMEField>

@@ -142,7 +142,7 @@ hcSync();</script><script>document.getElementById('hcTog').onkeydown=function(e)
 		<DownloadSize>0</DownloadSize>
 		<Source>HCL BigFix AVP and Professional Services</Source>
 		<SourceID></SourceID>
-		<SourceReleaseDate>2026-09-26</SourceReleaseDate>
+		<SourceReleaseDate>2026-12-28</SourceReleaseDate>
 		<CVENames></CVENames>
 		<SANSID></SANSID>
 		<MIMEField>

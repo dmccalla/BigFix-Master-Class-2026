@@ -14,12 +14,6 @@ code and then fail a continue if. The Console then shows Failed with that code
 All migrated request helpers must check the process result immediately.
 No task may use a bare failure exit. The old counts now verify coverage.
 
-Original migration plan from December 24, 2026, retained for context:
-
-The tasks below still end failure paths with "exit {exit code of action}". Each
-such path shows Fixed with a nonzero code. The exit-code migration replaces them.
-Until then no file may gain one, and a file not listed may have none. When the
-migration lowers a count, lower it here too, so a fixed path cannot come back.
 test_confirmation_prompts.py checks the confirmation stops in full.
 """
 

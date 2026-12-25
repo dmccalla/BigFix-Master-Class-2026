@@ -4,7 +4,7 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""Exit code 24017: an open capture from an earlier release blocks new work.
+"""Exit code 117: an open capture from an earlier release blocks new work.
 
 Earlier releases saved FillDB performance logging under a name the current
 tasks do not read. A current Enable task run over such a capture would save
@@ -14,14 +14,14 @@ Design decisions of 12-22-2026:
 
 - The Enable and POST HEALTH CHECK ONLY tasks check for the earlier release's
   saved record before any change. If they find an open capture, they stop
-  with exit code 24017 and direct the operator to the task versions that
+  with exit code 117 and direct the operator to the task versions that
   started it. They do not convert, restore or delete the earlier records.
 - Option B. The check blocks only while the earlier release's saved records
   remain and that release's WARNING task would still treat the logging as on.
   It does not detect every unfinished capture. Logging that is off does not
   prove the original settings were restored.
 - The check cannot see an earlier Disable action that is still open. The
-  upgrade procedure applies whether or not 24017 appears.
+  upgrade procedure applies whether or not 117 appears.
 
 The "logging on" test below is copied from the earlier WARNING task. It is the
 same in every affected release. The release table records which records each
@@ -126,7 +126,7 @@ def _logging_on(key: str, state: dict[str, str]) -> bool:
 
 
 def _blocked(key: str, state: dict[str, str]) -> bool:
-    """Python reading of the 24017 condition (see _condition)."""
+    """Python reading of the 117 condition (see _condition)."""
     e = EARLIER[key]
     present = state.get(e.record) == "1" if key == "explorer" else e.record in state
     if e.expiration is not None:
@@ -135,7 +135,7 @@ def _blocked(key: str, state: dict[str, str]) -> bool:
 
 
 def _condition(key: str) -> str:
-    """The exact 24017 condition every task must carry for this service."""
+    """The exact 117 condition every task must carry for this service."""
     e = EARLIER[key]
     if e.expiration is None:
         found = f'(exists values whose (it = "1") of settings "{e.record}" of client)'
@@ -161,11 +161,11 @@ def _lines(path: Path) -> list[str]:
     return [html.unescape(line).strip() for line in text.splitlines()]
 
 
-CHECK = re.compile(r"\[([^\]]+) saved settings check\] FAILED with exit code 24017\. ")
+CHECK = re.compile(r"\[([^\]]+) saved settings check\] FAILED with exit code 117\. ")
 
 
 def _checks(lines: list[str]) -> list[tuple[int, str, str]]:
-    """Each 24017 check as (line index of its log line, label, condition)."""
+    """Each 117 check as (line index of its log line, label, condition)."""
     found = []
     for i, line in enumerate(lines):
         m = CHECK.search(line)
@@ -223,7 +223,7 @@ def test_every_check_uses_the_reviewed_condition(path, keys, gated):
         line = lines[i]
         assert f"'{LOGDIR}\\ServiceTransitions.log'" in line
         assert SENTENCE + "{" + _names(key) + "}" + CHECK_END in line
-        assert line.endswith('exit 24017"')
+        assert line.endswith('exit 117"')
         assert lines[i + 1] == "continue if {exit code of action = 0}"
         assert lines[i + 2] == "endif"
 
@@ -253,7 +253,9 @@ def test_no_other_task_runs_the_check():
     for path in TASKS:
         if path in in_scope:
             continue
-        assert "exit code 24017" not in path.read_text(encoding="utf-8-sig"), path.name
+        assert "saved settings check] FAILED with exit code 117" not in path.read_text(
+            encoding="utf-8-sig"
+        ), path.name
 
 
 def test_relay_and_mcp_are_not_checked():
@@ -273,7 +275,7 @@ EARLIER_NAME = re.compile(r"__(\w+_Backup_Value|HC_Explorer_\w+)")
 
 def test_the_check_leaves_earlier_records_intact():
     """No task writes or deletes an earlier release's saved record. The check
-    only reads them. They must not be deleted to clear 24017."""
+    only reads them. They must not be deleted to clear 117."""
     for path in TASKS:
         for line in _lines(path):
             m = re.match(r'^setting (delete )?"(__\w+)"', line)

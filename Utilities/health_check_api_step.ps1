@@ -17,8 +17,9 @@ param(
 #
 # Limits approved on 12-21-2026 as proposed Health Check policy.
 # They are not measured values and not product documentation values.
-#   probe  The Root Server API must answer within 15 minutes. One request
-#          every 10 seconds, each with 10 seconds to answer. No credentials
+#   probe  The Root Server API must answer within 15 minutes. Each request
+#          has a 10-second timeout. After an unsuccessful attempt, check
+#          the elapsed time before waiting 10 seconds to retry. No credentials
 #          are sent. HTTP 401 is the expected answer and means the API is
 #          answering. Any other answer, or none, means try again.
 #   login  The task starts the command with runhidden, so it writes a result
@@ -27,13 +28,13 @@ param(
 #          A BigFix override timeout was not used. In the lab on 12-21-2026
 #          it ended the whole action with no exit code and no log line.
 # Exit codes for the Console:
-#   24001  the API login did not succeed
-#   24013  the Root Server API did not give the expected answer in time
-#   24014  the cleanup post did not succeed. Creation of the cleanup action
+#   104  login failed. A timeout returns 107 and a missing result returns 1.
+#   113  the Root Server API did not give the expected answer in time
+#   114  the cleanup post did not succeed. Creation of the cleanup action
 #          could not be confirmed, since a server can accept a post whose
 #          answer is lost.
-# Credentials never reach this body. Output lines that mention a password
-# are left out of the log.
+# Process matching reads command lines that can contain credentials.
+# Do not log command lines. Retain only recognized status details from output.
 $ErrorActionPreference = 'Stop';
 $script:HCClock = [Diagnostics.Stopwatch]::StartNew();
 $script:HCExitCode = 0;
@@ -74,8 +75,9 @@ function Get-HCStepProcess {
 if ($HCStep -eq 'probe') {
     $limit = 900;
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12;
-    # No credentials are sent, so the certificate is not checked. Root Servers
-    # often use their own self-signed certificate.
+    # This probe sends no credentials and accepts self-signed certificates.
+    # HTTP 401 shows that the endpoint answered. It does not verify the
+    # server's identity. Keep this callback out of authenticated requests.
     [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true };
     $answer = 'none';
     $nextLog = 0;
@@ -108,7 +110,7 @@ if ($HCStep -eq 'probe') {
         };
         if ($script:HCClock.Elapsed.TotalSeconds -ge $limit) {
             Write-HCApiStatus ('Limit of ' + $limit + ' seconds reached; last answer=' + $answer);
-            $script:HCExitCode = 24013;
+            $script:HCExitCode = 113;
             break;
         };
         if ($script:HCClock.Elapsed.TotalSeconds -ge $nextLog) {
@@ -119,7 +121,7 @@ if ($HCStep -eq 'probe') {
     };
 } else {
     $limit = 300;
-    $failCode = if ($HCStep -eq 'login') { 24001 } else { 24014 };
+    $failCode = if ($HCStep -eq 'login') { 104 } else { 114 };
     $text = '';
     $result = '';
     $nextCheck = 10;
@@ -154,7 +156,7 @@ if ($HCStep -eq 'probe') {
     # about a password, without logging what it said.
     $all = @($text -split '\r?\n' | Where-Object { $_.Trim() -and $_ -notmatch '__HC_STEP_' });
     $hidden = @($all | Where-Object { $_ -match 'password' }).Count;
-    $lines = @($all | Where-Object { $_ -notmatch 'password' } | Select-Object -Last 10);
+    $lines = @($all | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^(Login failed: HTTP [0-9]{3}|curl: \([0-9]+\) The requested URL returned error: [0-9]{3})$' } | Select-Object -Last 10);
     $detail = if ($lines.Count -gt 0) { 'output: ' + ($lines -join ' | ') } else { 'no output lines' };
     if ($hidden -gt 0) { $detail = $detail + '; lines left out because they mention a password=' + $hidden };
     if ($result -eq 'ok') {
@@ -162,7 +164,8 @@ if ($HCStep -eq 'probe') {
         $created = if ($id.Success) { '; cleanup action ID=' + $id.Groups[1].Value } else { '' };
         Write-HCApiStatus ('The ' + $HCStep + ' succeeded after ' + (Get-HCElapsed) + ' seconds' + $created);
     } else {
-        $script:HCExitCode = $failCode;
+        # A timed-out post can still have created a reset. Always return the post outcome first.
+        $script:HCExitCode = if ($HCStep -eq 'post') { $failCode } elseif ($result -eq 'limit') { 107 } elseif ($result -eq 'gone') { 1 } else { $failCode };
         $why = if ($result -eq 'failed') { 'returned an error' } elseif ($result -eq 'limit') { 'did not finish within ' + $limit + ' seconds' } else { 'ended without a result' };
         # The FAILED line below gives the elapsed time.
         Write-HCApiStatus ('The ' + $HCStep + ' ' + $why + '; ' + $detail);

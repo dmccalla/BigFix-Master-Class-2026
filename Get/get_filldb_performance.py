@@ -1115,8 +1115,12 @@ def main() -> int:
         return 1
     except Exception as exc:
         log.error(str(exc))
-        return 1
+        from Lib.Core.exit_codes import failure_code
+
+        return failure_code(exc)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from Lib.Core.exit_codes import run_module
+
+    raise SystemExit(run_module(main))

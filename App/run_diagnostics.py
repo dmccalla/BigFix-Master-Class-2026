@@ -59,6 +59,7 @@ for folder in (PROJECT_ROOT, APP_DIR, GET_DIR):
     if folder.exists() and str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 
+from Lib.Core import exit_codes
 from Lib.Core.besapi_capture import sample_capture_lines
 from Lib.Core.build_provenance import (
     build_commit,
@@ -932,12 +933,12 @@ def run_python(script: Path, args: list[str], log: RunLog | None = None) -> int:
             )
 
     if state["reason"]:
-        raise RuntimeError(
+        raise exit_codes.ModuleTimeout(
             f"{script.name} was stopped because it {state['reason']}. "
             "Check the input size and the log, then run it again."
         )
     if returncode != 0:
-        raise RuntimeError(f"{script.name} exited with code {returncode}")
+        raise exit_codes.ModuleFailure(script, returncode)
     return returncode
 
 
@@ -2126,7 +2127,13 @@ def main() -> int:
         return 0
 
     except Exception as exc:
-        message = f"{type(exc).__name__}: {exc}"
+        # Keep the established log prefix for consumers of earlier run logs.
+        kind = (
+            "RuntimeError"
+            if isinstance(exc, exit_codes.ModuleFailure)
+            else type(exc).__name__
+        )
+        message = f"{kind}: {exc}"
         if log is not None:
             log.error(message)
             if run_folder is not None:
@@ -2136,7 +2143,7 @@ def main() -> int:
                 log.write(run_folder / f"{file_prefix}_RunLog.txt")
         else:
             print(f"\n  ERROR: {message}", file=sys.stderr)
-        return 1
+        return exit_codes.failure_code(exc)
 
 
 if __name__ == "__main__":

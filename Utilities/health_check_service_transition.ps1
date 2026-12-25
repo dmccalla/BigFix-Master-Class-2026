@@ -19,9 +19,9 @@ param(
 # limit covers the whole request. A retry, a recovery step or a state change
 # never resets it.
 # Exit codes for the Console:
-#   24010  the service was not seen Stopped within the limit
-#   24011  the service was not seen Running and stable within the limit
-#   24012  Windows returned an error, or the service was not found
+#   110  the service was not seen Stopped within the limit
+#   111  the service was not seen Running and stable within the limit
+#   115  Windows returned an error, or the service was not found
 # Each failure is logged with the elapsed time, the last observed state and
 # when it was seen. The task never kills a service process.
 $ErrorActionPreference = 'Stop';
@@ -129,19 +129,19 @@ try {
             };
             Wait-HCServiceState $s 'Stopped';
         };
-        if (-not $script:HCReached) { $script:HCExitCode = 24010 };
+        if (-not $script:HCReached) { $script:HCExitCode = 110 };
     } else {
         if ($s.Status -eq 'StopPending') { Wait-HCServiceState $s 'Stopped' };
         if ($script:HCReached) {
             if ($s.Status -ne 'Running' -and $s.Status -ne 'StartPending') { Request-HCStart $s };
             Wait-HCServiceState $s 'Running';
         };
-        if (-not $script:HCReached) { $script:HCExitCode = 24011 };
+        if (-not $script:HCReached) { $script:HCExitCode = 111 };
     };
 } catch {
     $failure = $_.Exception.Message;
     Write-HCServiceStatus ('ERROR: ' + $failure);
-    $script:HCExitCode = 24012;
+    $script:HCExitCode = 115;
     if ($null -ne $s) {
         # Recovery shares the same limit. It never waits past it.
         try {
@@ -170,7 +170,7 @@ try {
 };
 if ($script:HCExitCode -ne 0) {
     Write-HCServiceStatus ('FAILED with exit code ' + $script:HCExitCode + ' after ' + (Get-HCElapsed) + ' seconds; last state=' + $script:HCStateSeen + ' seen at ' + $script:HCSeenAt);
-    if ($script:HCExitCode -eq 24010) {
+    if ($script:HCExitCode -eq 110) {
         # The stop request stays with Windows, which accepts a start request
         # only for a stopped service. The task cannot wait past its limit, so
         # it leaves the service to the operator and the log says so.

@@ -31,10 +31,10 @@ The design decision of 12-22-2026 on registry types:
 - Restore Custom writes the value back with its saved type, REG_SZ or
   REG_DWORD. It never guesses a type.
 - A saved value with no saved type stops Restore Custom before any change, with
-  exit code 24016. Captures saved by the builds of 12-21 and 12-22-2026 have
+  exit code 117. Captures saved by the builds of 12-21 and 12-22-2026 have
   no type.
 - A managed value of any other type stops the enable before any change, with
-  exit code 24015.
+  exit code 116.
 
 The tests read the task files only. The lab runs cover the same cases on live
 servers.
@@ -93,7 +93,7 @@ TYPE_BRANCH = re.compile(
 # The date is {now} or {parameter "action issue date" of action}, or plain text.
 SAVE_DATE = re.compile(r' on "(\{[^}]*\}|[^"]*)" for client$')
 DELETE = re.compile(r'^setting delete "(__\w+)" on ')
-CHECK = re.compile(r"FAILED with exit code (2401[56])\. ")
+CHECK = re.compile(r"FAILED with exit code (11[67])\. ")
 # Approved wording of 12-22-2026. It names this service and this attempt,
 # because in a Day task an earlier step may already have changed another
 # service.
@@ -222,7 +222,7 @@ def _restore(blocks, saved: dict[str, str], state: State) -> None:
             commands = branches[0][1]
             typed = _typed_branches(name, commands)
             if typed is not None:
-                # No saved type means no write. The 24016 check stops first.
+                # No saved type means no write. The 117 check stops first.
                 commands = typed.get(saved.get(_type_name(name)), [])
         for command in commands:
             target = _target(command)
@@ -732,7 +732,7 @@ def _scopes(lines: list[str]) -> list[list[int]]:
 
 
 def _untyped(name: str) -> str:
-    """The 24016 test for one saved value: saved, but with no usable type."""
+    """The 117 test for one saved value: saved, but with no usable type."""
     return (
         f'(exists values whose (it != "{NOT_SET}") of settings "{name}" of client) and not '
         f'(exists values whose (it = "REG_SZ" or it = "REG_DWORD") of settings "{_type_name(name)}" of client)'
@@ -776,13 +776,12 @@ def test_type_checks_run_before_any_stop_or_registry_change(task):
         early = [(code, condition) for i, code, condition in checks if i < first]
         for name in restored | saved:
             assert any(
-                code == "24016" and _untyped(name) in condition
-                for code, condition in early
+                code == "117" and _untyped(name) in condition for code, condition in early
             ), (task.name, name, first + 1)
         for name in saved:
             key, value = _registry_source(name)
             assert any(
-                code == "24015"
+                code == "116"
                 and f'exists key "{key}" of x32 registry' in condition
                 and f'name of it as lowercase = "{value.lower()}"' in condition
                 for code, condition in early

@@ -5,6 +5,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Assigned shared results to collection and service failures. Partial
+  collections retain their output and return 108. The Workbench distinguishes
+  permission, file and timeout failures from unclassified child results.
+
 - Fixed Collect Deployment Information reporting Fixed when an API
   helper failed. The action now fails with the helper exit code.
 

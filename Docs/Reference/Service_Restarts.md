@@ -20,7 +20,7 @@ service state and scheduled reset at the end.
 
 Before importing new tasks, finish older captures with the task versions
 that started them. Verify settings and stop any remaining older Disable
-actions for those targets. Exit 24017 detects only some earlier captures.
+actions for those targets. Exit 117 detects only some earlier captures.
 The computer cannot identify every open action in the Console.
 
 ## Limits and action results
@@ -33,12 +33,12 @@ that started no process can have no code.
 
 | Step | Limit | What to check |
 |---|---|---|
-| Windows stop | 60 minutes | 24010. The service may stop later. Resolve the transition before another action. |
-| Windows start | 60 minutes | 24011. The same process must remain Running for 10 seconds. A start still at Stopped after 30 seconds gets one retry. |
-| Windows service request | On error | 24012. Check the service name, installation and Windows error. |
-| Root Server API readiness | 15 minutes | 24013. Confirm the service and API are available. |
-| API login | 5 minutes | 24001. Check the result and account before another attempt. Login is attempted once. |
-| Post the scheduled reset | 5 minutes | 24014. Creation is unconfirmed. Check the Console before posting another reset. |
+| Windows stop | 60 minutes | 110. The service may stop later. Resolve the transition before another action. |
+| Windows start | 60 minutes | 111. The same process must remain Running for 10 seconds. A start still at Stopped after 30 seconds gets one retry. |
+| Windows service request | On error | 115. Check the service name, installation and Windows error. |
+| Root Server API readiness | 15 minutes | 113. Confirm the service and API are available. |
+| API login | 5 minutes | 104 for failed login, 107 for timeout, 1 for missing result. Check the result and account before another attempt. Login is attempted once. |
+| Post the scheduled reset | 5 minutes | 114. Creation is unconfirmed. Check the Console before posting another reset. |
 
 Read `%ProgramData%\MasterClassWorkbench\ServiceTransitions.log` and the BigFix Client
 log for the affected action. The helper logs progress every 30 seconds
@@ -54,7 +54,7 @@ timeout ends the command. It cannot cancel work the server already accepted.
 3. Check the actual settings and files. If the capture must end
    and the reset is missing or failed, get restart approval and use
    the matching POST task. Verify the resulting settings and service.
-4. For 24015, keep the unsupported registry type intact. For 24016,
+4. For 116, keep the unsupported registry type intact. For 117,
    a saved value lacks its type. Reconcile the original values and types
    with the owner before proceeding. Never guess the registry type.
 

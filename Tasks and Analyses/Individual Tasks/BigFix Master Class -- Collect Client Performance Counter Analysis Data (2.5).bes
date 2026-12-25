@@ -149,6 +149,13 @@ else
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>Windows</FONT></DIV><BR>
 <DIV class=hc-sec>Action log note</DIV>
 <DIV style="FONT-SIZE: 14px"><FONT size=2>An action log line showing <TT>Exit Code=1</TT> is not automatically a failure in this task. Windows <TT>xcopy</TT> returns 0 for a successful copy and 1 when no matching files were found; 1 is acceptable only when those files are optional. <TT>mkdir</TT> uses 1 when the folder already exists. Verify the command and the expected output before treating the action as failed. Nonzero results from other commands generally indicate a problem.</FONT></DIV>
+<div class="hc-note" style="margin:12px 0;font:14px Segoe UI,sans-serif;color:#000032">
+<button style="font:600 14px Segoe UI,sans-serif;color:#0F5963;background:white;border:0;cursor:pointer" type="button" aria-controls="exitHelp" aria-expanded="false" onclick="var box=document.getElementById('exitHelp');var show=box.style.display=='none';box.style.display=show?'block':'none';this.setAttribute('aria-expanded',show?'true':'false');this.innerHTML=(show?'[-] ':'[+] ')+'Exit codes';">[+] Exit codes</button>
+<div class="help" id="exitHelp" style="display:none"><p>Check the action status and the last step for each computer. A command can have its own exit code.</p>
+<table class="sizes" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px" cellspacing="0" cellpadding="7"><tr><th width="12%" align="left">Code</th><th width="33%" align="left">Meaning</th><th align="left">Next step</th></tr>
+<tr><td><strong>1</strong></td><td>General failure</td><td>Check the last failed step and its diagnostic message.</td></tr>
+<tr><td><strong>108</strong></td><td>Data collection incomplete</td><td>Keep the partial results. Identify the missing queries or files.</td></tr>
+</table></div></div>
 <DIV class=hc-sec>Version and Release Notes</DIV>
 <DIV style="FONT-SIZE: 14px"><STRONG>Version 2.5</STRONG></DIV>
 <DIV style="FONT-SIZE: 14px"><FONT color=#000000 size=2>2.0 - Added command polling, FastHashVerify, total physical CPU core count, CPU idle, the BigFix 11.0.7 client multicore setting, actionable BigFix API errors, and adaptive batch retries for large deployments.</FONT></DIV>
@@ -986,14 +993,15 @@ $parse = @($candidates | Where-Object {{ $_.Status -eq "PARSE FAILED" }).Count
 Log "Query run finished. OK=$ok; No Results=$none; Errors=$err; Parse Failed=$parse"
 Log "Top10 Result CSV: $OutputTop10Csv"
 
-# Exit 2 when a lookup fails or cannot be parsed. Rows with no results do not change the exit code. The CSV is still written.
-if ($err -gt 0 -or $parse -gt 0) {{ exit 2 }
+# Exit 108 when a lookup fails or cannot be parsed. Rows with no results do not change the exit code. The CSV is still written.
+if ($err -gt 0 -or $parse -gt 0) {{ exit 108 }
 exit 0
 __END__
 
 move __createfile "{parameter "loopScriptsFolder" & "\query_properties.ps1"}"
 waithidden cmd.exe /C ""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "{parameter "loopScriptsFolder" & "\query_properties.ps1"}" -CaptureLoopXml "{parameter "loopFileXML"}" -CaptureUdpXml "{parameter "udpFileXML"}" -CaptureTop10Xml "{parameter "top10FileXML"}" -BatchSize {parameter "queryBatchSize" of action | "1000"} -ComputerFilter "{parameter "computerFilter" of action | ""}" -Top10Input "{parameter "top10FileXML"}" -UdpXml "{parameter "udpFileXML"}" -ApiQueryUrl "{parameter "rootServerURL"}" -OutputTop10Csv "{parameter "loopResultsFolder" & "\top10-query-results.csv"}" -OutputLoopCsv "{parameter "loopFile"}" -OutputUdpCsv "{parameter "loopResultsFolder" & "\udp-notification-results.csv"}" -BigFixUsername "{parameter "apiUsername"}" -BigFixPassword "{parameter "apiPassword"}" -LogFile "{parameter "loopResultsFolder" & "\top10_script_execution.log"}" -TopCount 10 -IgnoreCertificateErrors > "{parameter "loopResultsFolder" & "\query_properties_console.log"}" 2>&1"
-continue if {exit code of action = 0 OR exit code of action = 2}
+parameter "clientLoopResult" = "{exit code of action | 1}"
+continue if {exit code of action = 0 OR exit code of action = 108}
 
 // Generate human readable log files if chosen. This must run after the
 // PowerShell capture creates the XML files.
@@ -1024,6 +1032,11 @@ delete "{parameter "loopScriptsFolder" & "\query_properties.ps1"}"
 
 //waithidden cmd.exe /C del -f {parameter "loopResultsFolder" & "\*.xml"}
 //waithidden cmd.exe /C del -f {parameter "loopScriptsFolder" & "\*.ps1"}
+// Keep the partial CSV and finish the other selected captures before reporting incompleteness.
+if {(parameter "clientLoopResult" of action | "0") = "108"}
+waithidden cmd.exe /D /C exit 108
+continue if {exit code of action = 0}
+endif
 ]]></ActionScript>
 		</DefaultAction>
 	</Task>

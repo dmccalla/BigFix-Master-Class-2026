@@ -67,7 +67,10 @@ from run_diagnostics import (  # noqa: E402
     validate_loop_workbook,
 )
 
-from Lib.Core import app_version  # noqa: E402
+from Lib.Core import (
+    app_version,  # noqa: E402
+    exit_codes,
+)
 from Lib.Core.input_limits import (  # noqa: E402
     MAX_FIELD_TEXT_CHARS,
     MAX_PATH_TEXT_CHARS,
@@ -5506,6 +5509,10 @@ class DiagnosticsWorkbenchUI(ctk.CTk):
                 queue_depth=self._log_queue.qsize(),
             )
         if finished is not None:
+            if finished and not self._cancel_requested:
+                self._append_log(
+                    "\n" + exit_codes.failure_message("Build", finished) + "\n"
+                )
             self._set_done(finished == 0)
             return
         if self._build_running:

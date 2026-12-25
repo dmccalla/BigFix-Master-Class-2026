@@ -173,17 +173,17 @@ def test_success_empty_result_and_metric_401_are_not_failures(collector):
 @pytest.mark.parametrize("response", ["unauthorized", "unauthorized-stdout"])
 def test_authentication_failure_stops_immediately(collector, response):
     call, state, _, capture = collector
-    assert call("Request", response) == 24002
+    assert call("Request", response) == 104
     assert json.loads(state.read_text())["Requests"] == 1
     assert "AuthenticationFailure" in capture.read_text()
     assert json.loads(state.read_text())["Run"]["Status"] == "Stopped"
-    assert "24002" in state.with_name("state_Summary.txt").read_text()
+    assert "104" in state.with_name("state_Summary.txt").read_text()
     assert not Path(str(state) + ".response.xml").exists()
 
 
 def test_login_failure_has_its_own_code(collector):
     call, _, log, _ = collector
-    assert call("Login", native=7) == 24001
+    assert call("Login", native=7) == 104
     assert "LoginFailed" in log.read_text(encoding="utf-8-sig")
 
 
@@ -194,12 +194,12 @@ def test_three_consecutive_availability_failures_stop(collector, response):
     call, state, _, _ = collector
     assert call("Request", response) == 0
     assert call("Request", response) == 0
-    assert call("Request", response) == 24003
+    assert call("Request", response) == 113
     data = json.loads(state.read_text())
     assert data["Requests"] == 3  # No automatic retries.
     assert data["ConsecutiveAvailabilityFailures"] == 3
     assert data["Run"]["Status"] == "Stopped"
-    assert "24003" in state.with_name("state_Summary.txt").read_text()
+    assert "113" in state.with_name("state_Summary.txt").read_text()
 
 
 @pytest.mark.parametrize("query_response", ["query-error", "query-error-partial"])
@@ -210,7 +210,7 @@ def test_permission_and_query_errors_continue_then_report_incomplete(
     assert call("Request", "forbidden") == 0
     assert call("Request", query_response) == 0
     assert call("Request", "success") == 0
-    assert call("Finish") == 24004
+    assert call("Finish") == 108
     data = json.loads(state.read_text())
     assert data["PermissionErrors"] == data["QueryErrors"] == 1
     assert data["AvailabilityFailures"] == 0
@@ -230,7 +230,7 @@ def test_missing_diagnostic_state_has_its_own_code(collector):
     call, state, _, _ = collector
     # A missing state file is a local diagnostic failure, independent of API availability.
     state.unlink()
-    assert call("Finish") == 24005
+    assert call("Finish") == 106
 
 
 def test_embedded_helper_matches_reviewable_source():
@@ -415,7 +415,7 @@ def test_context_reuses_only_successful_aggregate_answers_and_preserves_zero(
 def test_missing_or_failed_node_answers_do_not_become_zero(context_collector, response):
     call, state, summary, _ = context_collector()
     assert call("Request", response, number=14) == 0
-    expected = 0 if response == "empty" else 24004
+    expected = 0 if response == "empty" else 108
     assert call("Finish") == expected
     data = json.loads(state.read_text())
     assert data["Environment"]["Deployment"]["ComputerCount"] is None
@@ -450,7 +450,7 @@ def test_readable_summary_has_bounded_slowest_requests_and_distinct_timings(
     for number in range(1, 12):
         assert call("Request", "slow" if number == 4 else "success", number=number) == 0
     assert call("Request", "query-error", number=12) == 0
-    assert call("Finish") == 24004
+    assert call("Finish") == 108
     data = json.loads(state.read_text())
     run = data["Run"]
     assert run["PlannedRequests"] == 40  # The two General-section admin calls.

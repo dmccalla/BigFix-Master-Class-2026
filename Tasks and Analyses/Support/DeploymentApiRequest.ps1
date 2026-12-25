@@ -37,17 +37,17 @@
 #
 # MODES (the task calls this script four ways)
 #   Init     Create the diagnostics files and record the start. No request.
-#   Login    Record whether iem login worked. Exit 24001 if it did not.
+#   Login    Record whether iem login worked. Exit 104 if it did not.
 #   Request  Run one query or resource, append the answer, classify the result.
 #   Finish   Mark the run Completed or Incomplete and write the final summary.
 #
 # EXIT CODES (returned to BigFix so the action shows the real result)
 #   0      Everything worked.
-#   24001  Login failed. No query was sent.
-#   24002  The server answered 401 (authentication failed). Stopped at once.
-#   24003  Three availability failures in a row. Stopped to avoid piling on.
-#   24004  Finished, but at least one query failed. The capture is incomplete.
-#   24005  This helper itself failed (for example it could not write a file).
+#   104  Login failed. No query was sent.
+#   104  The server answered 401 (authentication failed). Stopped at once.
+#   113  Three availability failures in a row. Stopped to avoid piling on.
+#   108  Finished, but at least one query failed. The capture is incomplete.
+#   1  This helper itself failed (for example it could not write a file).
 # ------------------------------------------------------------------------------
 param(
     [ValidateSet('Init','Login','Request','Finish')][string]$Mode,
@@ -67,7 +67,7 @@ param(
     [string]$ClientVersion = ''
 )
 # Stop on any error. An unexpected problem is then reported with exit code
-# 24005 instead of being ignored.
+# 1 instead of being ignored.
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 # LOCAL CONTEXT. Reads the hardware of the machine this task runs on (the
@@ -335,7 +335,7 @@ function Write-Row($outcome, $cliCode, $httpCode, $elapsed, $evaluation) {
     } | Export-Csv -LiteralPath $CsvFile -NoTypeInformation -Append -Encoding UTF8
 }
 # MAIN. Everything below runs inside one try so any unexpected failure ends
-# in the catch block at the bottom with exit code 24005.
+# in the catch block at the bottom with exit code 1.
 try {
     # INIT: create the run record and the local context, write the first state
     # and summary, and exit. No request is sent to the server.
@@ -355,18 +355,18 @@ try {
     # Every mode after Init starts by reloading the state saved by the last call.
     $state = Get-Content -LiteralPath $StateFile -Raw | ConvertFrom-Json
     # LOGIN: the task ran iem login and passes its exit code in. Record it. A
-    # failed login sets 24001 so the task stops before any query is sent.
+    # failed login sets 104 so the task stops before any query is sent.
     if ($Mode -eq 'Login') {
         $state.LastOutcome = if ($NativeExitCode -eq 0) { 'LoginSucceeded' } else { 'LoginFailed' }
-        if ($NativeExitCode -ne 0) { $state.FinalCode = 24001; $state.Run.Status = 'Stopped' }
+        if ($NativeExitCode -ne 0) { $state.FinalCode = 104; $state.Run.Status = 'Stopped' }
         Save-State $state
         Write-Row $state.LastOutcome $NativeExitCode '' 0 ''
         exit $state.FinalCode
     }
-    # FINISH: if any request failed the run ends with 24004 so the action shows
+    # FINISH: if any request failed the run ends with 108 so the action shows
     # as failed and the gap in the capture is visible. Otherwise it is Completed.
     if ($Mode -eq 'Finish') {
-        if ($state.Errors -gt 0 -and $state.FinalCode -eq 0) { $state.FinalCode = 24004 }
+        if ($state.Errors -gt 0 -and $state.FinalCode -eq 0) { $state.FinalCode = 108 }
         $state.LastOutcome = if ($state.FinalCode -eq 0) { 'Completed' } else { 'Incomplete' }
         $state.Run.Status = $state.LastOutcome
         Save-State $state
@@ -475,8 +475,8 @@ try {
     elseif ($cliCode -ne 0 -or -not $validResponse) { $outcome = 'AvailabilityFailure' }
     else { $outcome = 'Success' }
     # STOP RULES. Permission and query failures are counted and the run goes on,
-    # because one bad query should not lose the rest. A 401 stops the run (24002).
-    # Three availability failures in a row stop it (24003). Any outcome other than
+    # because one bad query should not lose the rest. A 401 stops the run (104).
+    # Three availability failures in a row stop it (113). Any outcome other than
     # an availability failure resets the consecutive count.
     $state.LastOutcome = $outcome
     if ($outcome -eq 'AvailabilityFailure') {
@@ -487,8 +487,8 @@ try {
         $state.Errors++
         if ($outcome -eq 'PermissionFailure') { $state.PermissionErrors++ }
         if ($outcome -eq 'QueryFailure') { $state.QueryErrors++ }
-        if ($outcome -eq 'AuthenticationFailure') { $state.FinalCode = 24002 }
-        if ($state.ConsecutiveAvailabilityFailures -ge 3) { $state.FinalCode = 24003 }
+        if ($outcome -eq 'AuthenticationFailure') { $state.FinalCode = 104 }
+        if ($state.ConsecutiveAvailabilityFailures -ge 3) { $state.FinalCode = 113 }
     }
     if ($outcome -ne 'Success') {
         # Put a visible ERROR line in the capture so the gap is obvious to the
@@ -504,9 +504,21 @@ try {
     if ([IO.File]::Exists($responseFile)) { [IO.File]::Delete($responseFile) }
     exit $state.FinalCode
 } catch {
-    # Any unexpected failure of this helper ends here: record it as 24005, clean
-    # up, and exit. The details of the exception are deliberately not recorded.
+    # Keep an established API failure. Otherwise return 105 for denied access,
+    # 106 for a file error and 1 for an unclassified failure. Keep exception
+    # details out of diagnostics.
     # Do not print raw CLI output, arguments, or exception details into diagnostics.
+    # Classify the original error before cleanup can replace it. A secondary
+    # write failure must not hide a result already established by the API.
+    $cause = $_.Exception.GetBaseException()
+    $failureCode = 1
+    if ($null -ne $state -and $state.FinalCode -in 104,108,113) {
+        $failureCode = $state.FinalCode
+    } elseif ($cause -is [UnauthorizedAccessException]) {
+        $failureCode = 105
+    } elseif ($cause -is [IO.IOException] -or $cause -is [Management.Automation.ItemNotFoundException]) {
+        $failureCode = 106
+    }
     try {
         if ($responseFile -and [IO.File]::Exists($responseFile)) { [IO.File]::Delete($responseFile) }
         if ($null -ne $captureStream) { $captureStream.Dispose() }
@@ -514,11 +526,11 @@ try {
         if ($null -ne $responseStream) { $responseStream.Dispose() }
         if ($null -ne $state) {
             $state.LastOutcome = 'LocalCollectorFailure'
-            $state.FinalCode = 24005
+            $state.FinalCode = $failureCode
             if ($null -ne $state.Run) { $state.Run.Status = 'Stopped' }
             Save-State $state
             Write-Row 'LocalCollectorFailure' 0 '' 0 ''
         }
     } catch { }
-    exit 24005
+    exit $failureCode
 }

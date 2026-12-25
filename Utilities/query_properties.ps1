@@ -744,6 +744,6 @@ $parse = @($candidates | Where-Object { $_.Status -eq "PARSE FAILED" }).Count
 Log "Query run finished. OK=$ok; No Results=$none; Errors=$err; Parse Failed=$parse"
 Log "Top10 Result CSV: $OutputTop10Csv"
 
-# Exit 2 when a lookup fails or cannot be parsed. Rows with no results do not change the exit code. The CSV is still written.
-if ($err -gt 0 -or $parse -gt 0) { exit 2 }
+# Exit 108 when a lookup fails or cannot be parsed. Rows with no results do not change the exit code. The CSV is still written.
+if ($err -gt 0 -or $parse -gt 0) { exit 108 }
 exit 0

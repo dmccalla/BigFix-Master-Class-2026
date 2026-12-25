@@ -142,9 +142,9 @@ def test_probe_treats_any_other_answer_as_not_ready(tmp_path):
     # HTTP 200 without credentials is not what a BigFix API gives.
     with FakeApi([200]) as api:
         result, log = run_step(tmp_path, "probe", api.url)
-    assert result["code"] == 24013 and result["seconds"] >= 900
+    assert result["code"] == 113 and result["seconds"] >= 900
     assert "Limit of 900 seconds reached; last answer=HTTP 200" in log
-    assert "FAILED with exit code 24013" in log
+    assert "FAILED with exit code 113" in log
 
 
 def test_probe_with_no_server_fails_at_the_limit(tmp_path):
@@ -154,7 +154,7 @@ def test_probe_with_no_server_fails_at_the_limit(tmp_path):
     # about 2 seconds to refuse each one, so use a 60 second limit here. The
     # 900 second limit is covered by the HTTP 200 test.
     result, log = run_step(tmp_path, "probe", url, probe_limit=60)
-    assert result["code"] == 24013 and result["seconds"] >= 60
+    assert result["code"] == 113 and result["seconds"] >= 60
     assert "ConnectFailure" in log
 
 
@@ -181,16 +181,16 @@ def test_post_success_logs_the_cleanup_action_id_and_removes_the_file(tmp_path):
 def test_login_failure_logs_the_error_without_password_lines(tmp_path):
     out = _out_file(
         tmp_path,
-        "Using --password=Secret123 for bigfix\r\nLogin failed: HTTP 401\r\n"
+        "Using --password=Secret123 for bigfix\r\nLogin failed: HTTP 401\r\nAuthorization: Bearer hidden-token\r\n"
         "__HC_STEP_FAILED__\r\n",
     )
     result, log = run_step(tmp_path, "login", str(out))
-    assert result["code"] == 24001
+    assert result["code"] == 104
     assert "Login failed: HTTP 401" in log
-    assert "Secret123" not in log
+    assert "Secret123" not in log and "hidden-token" not in log
     # The count says a line was left out, without logging it.
     assert "lines left out because they mention a password=1" in log
-    assert "FAILED with exit code 24001" in log
+    assert "FAILED with exit code 104" in log
 
 
 def test_login_failure_with_no_output_says_so(tmp_path):
@@ -198,7 +198,7 @@ def test_login_failure_with_no_output_says_so(tmp_path):
     # output. The log must say that rather than end at "output:".
     out = _out_file(tmp_path, "__HC_STEP_FAILED__\r\n")
     result, log = run_step(tmp_path, "login", str(out))
-    assert result["code"] == 24001
+    assert result["code"] == 104
     assert "The login returned an error; no output lines" in log
     assert "left out" not in log
 
@@ -209,7 +209,7 @@ def test_post_failure_says_creation_could_not_be_confirmed(tmp_path):
         "curl: (22) The requested URL returned error: 500\r\n__HC_STEP_FAILED__\r\n",
     )
     result, log = run_step(tmp_path, "post", str(out))
-    assert result["code"] == 24014
+    assert result["code"] == 114
     assert "returned error: 500" in log
     assert "Creation of the cleanup action could not be confirmed" in log
 
@@ -217,11 +217,11 @@ def test_post_failure_says_creation_could_not_be_confirmed(tmp_path):
 def test_command_that_ended_without_a_marker_is_reported(tmp_path):
     out = _out_file(tmp_path, None)
     result, log = run_step(tmp_path, "login", str(out))
-    assert result["code"] == 24001 and result["seconds"] == 10
+    assert result["code"] == 1 and result["seconds"] == 10
     assert "ended without a result" in log
 
 
-@pytest.mark.parametrize("step,code", [("login", 24001), ("post", 24014)])
+@pytest.mark.parametrize("step,code", [("login", 107), ("post", 114)])
 def test_command_still_running_at_the_limit_is_ended(tmp_path, step, code):
     out = _out_file(tmp_path, None)
     # Same shape as the task: cmd.exe writes to the result file and starts a

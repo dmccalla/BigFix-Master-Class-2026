@@ -171,11 +171,11 @@ These are collector-defined codes, not platform-wide error-code assignments:
 | Code | Meaning |
 |---|---|
 | 0 | Selected collection completed without recorded request failures. |
-| 24001 | Initial CLI login or setup failed. |
-| 24002 | Authentication rejected during collection. |
-| 24003 | Three consecutive availability failures. |
-| 24004 | Collection finished with incomplete evidence. |
-| 24005 | Local collector, helper, or diagnostic file failure. |
+| 104 | Initial CLI login or setup failed. |
+| 104 | Authentication rejected during collection. |
+| 113 | Three consecutive availability failures. |
+| 108 | Collection finished with incomplete evidence. |
+| 1 | Local collector, helper, or diagnostic file failure. |
 
 Read a subprocess exit code immediately, before another `wait` command overwrites it.
 The ActionScript uses `exit {exit code of action}` immediately when a helper returns
@@ -201,7 +201,7 @@ the existing administered-computer count operations in requests `DI-107`, `DI-10
 and `DI-109`: the non-master-operator average and the operator minimum and maximum.
 The CLI returned exit code 0 while its XML contained `<Error>`. These are query
 failures, not availability failures. The collector retains the response, records
-the missing evidence, continues the remaining requests, and finishes with 24004.
+the missing evidence, continues the remaining requests, and finishes with 108.
 The October 19 validated version contained 177 expressions. The current
 contract adds retrieved-property capture and contains 178 expressions.
 

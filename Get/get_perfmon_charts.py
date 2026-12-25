@@ -2920,4 +2920,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    from Lib.Core.exit_codes import run_module
+
+    raise SystemExit(run_module(main))

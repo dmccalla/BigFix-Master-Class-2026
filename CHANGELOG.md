@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Updated the exit code tables on 5 task forms. Each entry explains what
+  happened and what to check before repeating the affected step.
+
 - Assigned shared results to collection and service failures. Partial
   collections retain their output and return 108. The Workbench distinguishes
   permission, file and timeout failures from unclassified child results.

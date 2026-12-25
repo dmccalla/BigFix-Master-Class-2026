@@ -153,8 +153,8 @@ else
 <button style="font:600 14px Segoe UI,sans-serif;color:#0F5963;background:white;border:0;cursor:pointer" type="button" aria-controls="exitHelp" aria-expanded="false" onclick="var box=document.getElementById('exitHelp');var show=box.style.display=='none';box.style.display=show?'block':'none';this.setAttribute('aria-expanded',show?'true':'false');this.innerHTML=(show?'[-] ':'[+] ')+'Exit codes';">[+] Exit codes</button>
 <div class="help" id="exitHelp" style="display:none"><p>Check the action status and the last step for each computer. A command can have its own exit code.</p>
 <table class="sizes" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px" cellspacing="0" cellpadding="7"><tr><th width="12%" align="left">Code</th><th width="33%" align="left">Meaning</th><th align="left">Next step</th></tr>
-<tr><td><strong>1</strong></td><td>General failure</td><td>Check the last failed step and its diagnostic message.</td></tr>
-<tr><td><strong>108</strong></td><td>Data collection incomplete</td><td>Keep the partial results. Identify the missing queries or files.</td></tr>
+<tr><td><strong>1</strong></td><td>The task could not finish collecting Client performance data.</td><td>Check query_properties_console.log for the failed query or input. Correct the reported problem and run the collection again.</td></tr>
+<tr><td><strong>108</strong></td><td>Some Client performance results could not be retrieved or read.</td><td>Keep the results. Check query_properties_console.log for failed lookups or unreadable responses. Correct the cause and repeat the collection if needed.</td></tr>
 </table></div></div>
 <DIV class=hc-sec>Version and Release Notes</DIV>
 <DIV style="FONT-SIZE: 14px"><STRONG>Version 2.5</STRONG></DIV>

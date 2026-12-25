@@ -1,0 +1,41 @@
+{
+  "BigFix Master Class -- Collect Client Performance Counter Analysis Data": {
+    "1": ["The task could not finish collecting Client performance data.", "Check query_properties_console.log for the failed query or input. Correct the reported problem and run the collection again."],
+    "108": ["Some Client performance results could not be retrieved or read.", "Keep the results. Check query_properties_console.log for failed lookups or unreadable responses. Correct the cause and repeat the collection if needed."]
+  },
+  "BigFix Master Class -- Collect Deployment Information": {
+    "1": ["The task could not finish collecting Deployment Information.", "Check the failed action step and the Deployment Information Diagnostics folder. Correct the first reported error and run the collection again."],
+    "104": ["The BigFix API could not authenticate the account used to collect Deployment Information.", "Verify the server address and use a working BigFix account for this server. Reenter the credentials and retry the affected collection."],
+    "105": ["The collector was denied access to a local file or folder while collecting Deployment Information.", "Identify the path in the failed step or diagnostic log. Verify that the BigFix Client service account can read the input and write the results there."],
+    "106": ["The collector could not read or write a file while collecting Deployment Information.", "Check the path in the failed step or diagnostic log. Verify that the input exists, the output drive has space and the file is not locked. Then retry."],
+    "108": ["Some Deployment Information queries failed.", "Keep the results. Check the summary in the Deployment Information Diagnostics folder for failed queries. Repeat the affected collection after correcting the cause."],
+    "113": ["Collection of Deployment Information stopped after three consecutive API timeouts or unusable responses.", "Check the API address and connectivity from the collection computer. Verify that the API responds before retrying the affected collection."]
+  },
+  "BigFix Master Class -- Enable FillDB Performance Logging": {
+    "-1": ["The FillDB service restart was not confirmed. Logging settings were left unchanged.", "If you intended to enable performance logging, run the task again and enter Y when prompted to restart the FillDB service. Otherwise, no action is required."],
+    "1": ["The task did not receive a sign-in result when scheduling the reset for FillDB. Logging may still be enabled.", "Check ServiceTransitions.log and the current logging settings. Look for a reset in the Console. If none exists, arrange a reset for the end of the capture."],
+    "104": ["The BigFix API sign-in failed while scheduling the reset for FillDB. Logging may still be enabled.", "Verify the BigFix account and server address. Check the Console for a reset on this computer. If none exists, arrange a reset for the end of the capture."],
+    "107": ["API sign-in timed out after five minutes while scheduling the reset for FillDB.", "Verify that the API responds. Check logging and look for the reset in the Console. If none exists, arrange a reset for the end of the capture."],
+    "110": ["The task could not confirm that the FillDB service stopped within 60 minutes.", "Check the FillDB service in Windows Services. It may still stop. Wait for the final state, then make sure the service is running before retrying."],
+    "111": ["The task could not confirm that the FillDB service started within 60 minutes.", "Check the FillDB service in Windows Services. If it is stopped, review ServiceTransitions.log and the Windows event log. Resolve the startup error and verify the service is running."],
+    "113": ["The BigFix API did not respond as required before the reset for FillDB could be scheduled.", "Check connectivity to the Root Server and API availability. Verify logging and look for the reset in the Console. If none exists, arrange a reset for the end of the capture."],
+    "114": ["The server may have created the reset for FillDB, but the task received no confirmation.", "In the Console, look for a reset for this computer and service. Match its capture ID to this action ID. Schedule another reset only if you confirm that none exists."],
+    "115": ["The task could not control the FillDB service. The service may be stopped.", "Review the error in ServiceTransitions.log. Check the FillDB service in Windows Services. Resolve the error and verify the service is running before retrying."],
+    "116": ["A FillDB logging value uses a registry type the task cannot restore safely.", "Find the value in ServiceTransitions.log. Leave its type unchanged and ask the BigFix administrator to review it before enabling logging."],
+    "117": ["FillDB logging setup stopped because an earlier capture left settings or a saved value lacks its registry type.", "Check ServiceTransitions.log. Finish an earlier capture with its original tasks. If the registry type is missing, confirm it with the customer before restoring the value."]
+  },
+  "BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults": {
+    "-1": ["The reset to factory defaults was not confirmed. This action left FillDB logging unchanged.", "If you still need factory defaults, obtain approval for a possible FillDB restart, run the reset again and enter Y. Otherwise, no action is required."],
+    "110": ["The task could not confirm that the FillDB service stopped within 60 minutes.", "Check the FillDB service in Windows Services. It may still stop. Wait for the final state, then make sure the service is running before retrying."],
+    "111": ["The task could not confirm that the FillDB service started within 60 minutes.", "Check the FillDB service in Windows Services. If it is stopped, review ServiceTransitions.log and the Windows event log. Resolve the startup error and verify the service is running."],
+    "115": ["The task could not control the FillDB service. The service may be stopped.", "Review the error in ServiceTransitions.log. Check the FillDB service in Windows Services. Resolve the error and verify the service is running before retrying."],
+    "117": ["An earlier task saved FillDB logging settings that this task cannot safely replace.", "Check ServiceTransitions.log for the saved settings. Finish the earlier capture with its original tasks before proceeding. Keep the saved settings until then."]
+  },
+  "BigFix Master Class -- Restore Custom FillDB Performance Logging Settings": {
+    "-1": ["The restore was not confirmed. This action left FillDB logging unchanged.", "To restore the saved settings, obtain approval to restart the FillDB service, run the restore task again and enter Y. Otherwise, no action is required."],
+    "110": ["The task could not confirm that the FillDB service stopped within 60 minutes.", "Check the FillDB service in Windows Services. It may still stop. Wait for the final state, then make sure the service is running before retrying."],
+    "111": ["The task could not confirm that the FillDB service started within 60 minutes.", "Check the FillDB service in Windows Services. If it is stopped, review ServiceTransitions.log and the Windows event log. Resolve the startup error and verify the service is running."],
+    "115": ["The task could not control the FillDB service. The service may be stopped.", "Review the error in ServiceTransitions.log. Check the FillDB service in Windows Services. Resolve the error and verify the service is running before retrying."],
+    "117": ["The saved FillDB logging settings lack a registry type. The restore stopped.", "Find the affected value in ServiceTransitions.log. Confirm the original registry type with the customer before restoring it. Do not guess the type."]
+  }
+}

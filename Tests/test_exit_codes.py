@@ -144,6 +144,8 @@ def test_partial_results_survive_cleanup():
 
 
 def test_each_exit_panel_matches_its_actions():
+    import html
+    import json
     import re
 
     from defusedxml import ElementTree as ET
@@ -153,6 +155,10 @@ def test_each_exit_panel_matches_its_actions():
         for parent in Path(__file__).resolve().parents
         if (parent / "Tasks and Analyses").is_dir()
     )
+    # ActionScript determines the codes. The approved recovery text depends on
+    # the task, even when two tasks return the same code.
+    fixture = Path(__file__).parent / "fixtures" / "task_exit_guidance.json"
+    approved = json.loads(fixture.read_text(encoding="utf-8"))
     for path in tasks.rglob("*.bes"):
         root = ET.fromstring(path.read_bytes())
         # Generated resets live in the same body. Ignore old release notes and
@@ -187,5 +193,16 @@ def test_each_exit_panel_matches_its_actions():
             panel,
         )
         assert [int(row[0]) for row in rows] == sorted(expected), path.name
+        title = root.findtext(".//Title") or ""
+        name = re.sub(r" \(\d+(?:\.\d+)+\)$", "", title)
+        guidance = approved.pop(name, {})
         for result, meaning, action in rows:
-            assert (meaning, action) == codes.OUTCOMES[int(result)], path.name
+            assert int(result) in codes.OUTCOMES, path.name
+            expected_text = guidance.pop(result, None)
+            assert expected_text, (path.name, result)
+            assert [html.unescape(meaning), html.unescape(action)] == expected_text, (
+                path.name,
+                result,
+            )
+        assert not guidance, (path.name, guidance.keys())
+    assert not approved, approved.keys()

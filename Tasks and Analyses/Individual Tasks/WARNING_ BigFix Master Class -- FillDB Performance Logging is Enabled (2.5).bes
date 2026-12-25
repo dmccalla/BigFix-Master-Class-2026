@@ -117,11 +117,11 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <button type="button" aria-controls="exitHelp" aria-expanded="false" onclick="var box=document.getElementById('exitHelp');var show=box.style.display=='none';box.style.display=show?'block':'none';this.setAttribute('aria-expanded',show?'true':'false');this.innerHTML=(show?'[-] ':'[+] ')+'Exit codes';">[+] Exit codes</button>
 <div class="help" id="exitHelp" style="display:none"><p>Check the action status and the last step for each computer. A command can have its own exit code.</p>
 <table class="sizes" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px" cellspacing="0" cellpadding="7"><tr><th width="12%" align="left">Code</th><th width="33%" align="left">Meaning</th><th align="left">Next step</th></tr>
-<tr><td><strong>-1</strong></td><td>Operator confirmation not received</td><td>Check which steps completed and confirm whether the pending step should proceed.</td></tr>
-<tr><td><strong>110</strong></td><td>Service stop unconfirmed</td><td>Check the service state. The stop may still complete. Resolve the pending stop before another action.</td></tr>
-<tr><td><strong>111</strong></td><td>Service start unconfirmed</td><td>Check that the service is running and stable. Resolve any startup failure first.</td></tr>
-<tr><td><strong>115</strong></td><td>Service control failed</td><td>Check the service name, current state and transition log. Resolve the failure before continuing.</td></tr>
-<tr><td><strong>117</strong></td><td>Earlier capture needs attention</td><td>Check the saved settings and any pending action for that capture before starting another.</td></tr>
+<tr><td><strong>-1</strong></td><td>The restore was not confirmed. This action left FillDB logging unchanged.</td><td>To restore the saved settings, obtain approval to restart the FillDB service, run the restore task again and enter Y. Otherwise, no action is required.</td></tr>
+<tr><td><strong>110</strong></td><td>The task could not confirm that the FillDB service stopped within 60 minutes.</td><td>Check the FillDB service in Windows Services. It may still stop. Wait for the final state, then make sure the service is running before retrying.</td></tr>
+<tr><td><strong>111</strong></td><td>The task could not confirm that the FillDB service started within 60 minutes.</td><td>Check the FillDB service in Windows Services. If it is stopped, review ServiceTransitions.log and the Windows event log. Resolve the startup error and verify the service is running.</td></tr>
+<tr><td><strong>115</strong></td><td>The task could not control the FillDB service. The service may be stopped.</td><td>Review the error in ServiceTransitions.log. Check the FillDB service in Windows Services. Resolve the error and verify the service is running before retrying.</td></tr>
+<tr><td><strong>117</strong></td><td>The saved FillDB logging settings lack a registry type. The restore stopped.</td><td>Find the affected value in ServiceTransitions.log. Confirm the original registry type with the customer before restoring it. Do not guess the type.</td></tr>
 </table></div></div>
 <div class="block">
 <h2>Version and release notes</h2>

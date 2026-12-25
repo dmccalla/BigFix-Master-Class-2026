@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Fixed Collect Deployment Information reporting Fixed when an API
+  helper failed. The action now fails with the helper exit code.
+
 - Updated collection tasks and analyses to 2.5. Import the matching analyses
   with the tasks. Collectors look up the analyses by their full titles.
   The source release date is December 28, 2026.

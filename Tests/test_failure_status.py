@@ -11,6 +11,11 @@ A bare ActionScript exit ends the action as Fixed, whatever its code (lab probes
 code and then fail a continue if. The Console then shows Failed with that code
 (probes 3257 and 3259). Checking the exit code alone is not enough.
 
+All migrated request helpers must check the process result immediately.
+No task may use a bare failure exit. The old counts now verify coverage.
+
+Original migration plan from December 24, 2026, retained for context:
+
 The tasks below still end failure paths with "exit {exit code of action}". Each
 such path shows Fixed with a nonzero code. The exit-code migration replaces them.
 Until then no file may gain one, and a file not listed may have none. When the
@@ -35,7 +40,7 @@ TASKS = next(
 )
 
 # Bare exits with a code other than 0, per task file, on 12-24-2026.
-BASELINE = {
+MIGRATED_CALLS = {
     "BigFix Master Class -- Collect Deployment Information (2.5).bes": 188,
 }
 
@@ -79,24 +84,25 @@ def _bare_exits() -> Counter:
 def test_no_task_gains_a_bare_exit_on_a_failure_path() -> None:
     found = _bare_exits()
 
-    grown = {
-        name: f"{BASELINE.get(name, 0)} -> {count}"
-        for name, count in found.items()
-        if count > BASELINE.get(name, 0)
-    }
-
-    assert not grown, (
-        f"A bare exit shows Fixed. Fail with a process exit code and continue if: {grown}"
+    assert not found, (
+        f"A bare exit shows Fixed. Fail with a process exit code and continue if: {found}"
     )
 
 
-def test_the_baseline_records_each_lower_count() -> None:
-    found = _bare_exits()
+def test_each_request_helper_checks_its_result_before_another_command() -> None:
+    # Pacing and cleanup can replace the process result before the Client sees it.
+    checked: Counter = Counter()
+    for path in TASKS.rglob("*.bes"):
+        for node in ET.fromstring(path.read_bytes()).iter("ActionScript"):
+            lines = (node.text or "").splitlines()
+            for i, line in enumerate(lines):
+                if not line.strip().startswith("waithidden powershell.exe "):
+                    continue
+                if not re.search(r'-File "\{parameter "(?:di|hc)RequestHelper"\}"', line):
+                    continue
+                assert lines[i + 1 : i + 2] == [
+                    "continue if {exit code of action = 0}"
+                ], (path.name, i + 1)
+                checked[path.name] += 1
 
-    lower = {
-        name: f"{count} -> {found.get(name, 0)}"
-        for name, count in BASELINE.items()
-        if found.get(name, 0) < count
-    }
-
-    assert not lower, f"Lower these counts in BASELINE: {lower}"
+    assert checked == MIGRATED_CALLS

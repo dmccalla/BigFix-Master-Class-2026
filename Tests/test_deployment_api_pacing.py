@@ -65,7 +65,7 @@ def test_each_real_api_request_retains_its_pause_and_local_text_has_none():
         if line.startswith("waithidden ") and "ping -n" in line
     ]
     assert len(requests) == 185
-    assert pauses == [i + 4 for i in requests]
+    assert pauses == [i + 2 for i in requests]
 
 
 def test_default_pause_is_five_in_ui_and_action_fallback():
@@ -139,11 +139,7 @@ def test_fatal_helper_codes_are_checked_before_pacing_can_overwrite_them():
         and '-File "{parameter "diRequestHelper"}"' in line
     ]
     assert len(helpers) == 188  # init, login, 185 requests, finish
-    assert all(
-        lines[i + 1 : i + 4]
-        == ["if {exit code of action != 0}", "exit {exit code of action}", "endif"]
-        for i in helpers
-    )
+    assert all(lines[i + 1] == "continue if {exit code of action = 0}" for i in helpers)
     assert ET.parse(TASK).find(".//SuccessCriteria").get("Option") == "RunToCompletion"
     assert lines[-1] == "exit 0" or lines[-2] == "exit 0"
 

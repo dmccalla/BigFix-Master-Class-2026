@@ -95,7 +95,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <h2>Plan for collection</h2>
 <ul>
 <li>Enabling logging restarts the FillDB service.</li>
-<li>Coordinate the debug and performance captures because they share the FillDB service.</li></ul></div>
+<li>Coordinate the debug and performance captures because they share the FillDB service.</li><li>Logging can increase CPU and disk activity. Plan when to end the capture. The default duration is 24 hours.</li></ul></div>
 <div class="block">
 <h2>Collection options</h2>
 <div class="body">
@@ -137,7 +137,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <h3>If the action fails</h3>
 <ul>
 <li>In the Console, check each computer’s action status and exit code.</li>
-<li>Failed with -1 means the prompt was not confirmed. Check which steps finished before continuing.</li>
+
 <li>If a restart timed out, check the service before taking another action. A delayed stop can still complete.</li>
 <li>If scheduling timed out, look for a reset with the same computer and capture ID before scheduling another.</li>
 <li>On Windows, check the Client log and <code>%ProgramData%\MasterClassWorkbench\ServiceTransitions.log</code>.</li></ul>

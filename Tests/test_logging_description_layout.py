@@ -101,3 +101,12 @@ def test_restart_summary_matches_task(path):
     assert summary.startswith(("</strong><br>" + expected, "</b><span>" + expected))
     if expected == "Possible.":
         assert "Plan for " in summary and "only if needed." in summary
+
+
+def test_troubleshooting_uses_the_task_specific_confirmation_guidance():
+    for path in SITE.rglob("*.bes"):
+        description = ET.parse(path).getroot()[0].findtext("Description") or ""
+        assert "Failed with -1 means the prompt was not confirmed" not in description
+        if "enable filldb performance logging" in path.name.lower():
+            assert "Logging can increase CPU and disk activity." in description
+            assert "The default duration is 24 hours." in description

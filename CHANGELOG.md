@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Restored the FillDB performance logging overhead and duration guidance.
+  Removed duplicate confirmation advice from troubleshooting.
+
 - Classified service restarts as required, possible or unnecessary on task forms.
   The summaries distinguish service restarts from server reboots.
 

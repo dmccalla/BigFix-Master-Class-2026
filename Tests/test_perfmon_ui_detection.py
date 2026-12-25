@@ -254,7 +254,9 @@ def test_return_to_capture_retries_discarded_detection(detection, monkeypatch):
 
 
 @pytest.mark.parametrize("capture", ["perfmon", "perfmon2"])
-def test_detected_ram_tracks_capture_and_manual_value_wins(detection, monkeypatch, capture):
+def test_detected_ram_tracks_capture_and_manual_value_wins(
+    detection, monkeypatch, capture
+):
     app, (first, second), _ = detection
     field = "blg_path" if capture == "perfmon" else "capture2_blg_path"
     source = app.module_input_override_vars[("perfmon", field)]

@@ -4701,7 +4701,7 @@ def build_word_table(
 ) -> Table:
     """
     Build a Word table using the same conservative injected-table styling used
-    by the health check report:
+    by the full report:
       - BigFixContent table style
       - light blue header with black text
       - grid borders

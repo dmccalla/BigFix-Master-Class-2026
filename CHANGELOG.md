@@ -296,6 +296,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 - Explain the Collect Deployment Information task with comments only: why its PowerShell helper exists, what it does and does not do, and what each query asks. No query or behavior changed.
 
+- Update the development dependency PyYAML to 6.0.5 under the seven-day cooldown. It limits the input behind CVE-2026-142207.
+
 ## [2.2] - 2026-11-02
 
 - Expand Client Performance property evaluation and client-setting context. Name the delivered Excel worksheet when a report preview is shortened and retain the complete dataset.

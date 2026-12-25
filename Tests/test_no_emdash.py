@@ -4,7 +4,7 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""Project-wide em-dash ban (user directive 2026-07-19).
+"""Project-wide em-dash ban.
 
 Em-dashes (U+2014) are not allowed anywhere in the project: not in code, docs,
 config, chart templates, or the Word report templates. The em-dash "aside"

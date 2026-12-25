@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Removed dated review references and personal attributions from technical comments.
+
 - Restored the FillDB performance logging overhead and duration guidance.
   Removed duplicate confirmation advice from troubleshooting.
 

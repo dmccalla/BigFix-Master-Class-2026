@@ -198,7 +198,7 @@ def perfmon_score_method_note_xml() -> str:
                 "Formula: Pass% x 100 + Advisory% x 55 + Cannot Verify% x 25 + Fail% x 0",
                 bold_prefix="Formula:",
             ),
-            # Approved wording, 12-17-2026. The two-number rule replaced the
+            # The two-number rule replaced the
             # capture average rule.
             text_paragraph_xml(
                 "Each area takes the status of its worst counter. A counter "
@@ -273,7 +273,7 @@ def status_label(status: str) -> str:
     }.get(status, status or "Unknown")
 
 
-# An area shown for context and left out of the score (approved 12-17-2026).
+# An area shown for context and left out of the score.
 NOT_SCORED = "Not Scored"
 UNSCORED_AREAS = frozenset({"Storage Operations"})
 
@@ -363,7 +363,7 @@ def observation_paragraph_xml(section: dict, review_level: int = 4) -> str:
         unit = str(section.get("unit", ""))
         for item in review_items:
             item_status = item.get("status", "Not Available")
-            # Short sentences, one figure each (Duncan, 12-17-2026).
+            # Short sentences, one figure each.
             details = []
             if item.get("peak_since_restart") and item.get("maximum") is not None:
                 # Memory Health: the peak since restart is the only figure.
@@ -466,7 +466,7 @@ def page_file_percent(value) -> str:
 
 
 def report_standard(text: str) -> str:
-    """State a limit in the report's one form, "X or less" (P3, 12-11-2026).
+    """State a limit in the report's one form, "X or less".
 
     The threshold notes keep "<=" because limit_phrase and the scorecard parse
     them. Only the Assessment by Area text is rewritten.
@@ -522,8 +522,8 @@ def build_perfmon_summary_table_xml(observations: dict) -> str:
         if not item:
             continue
         status = shown_status(item)
-        # One short line per figure (Duncan, 12-17-2026: easy to read, no
-        # comma chains). How often a reading was over the limit is in the
+        # One short line per figure without comma chains.
+        # How often a reading was over the limit is in the
         # area section, so the table keeps to the figures that set the status.
         observed_lines = []
         samples = int(item.get("samples") or 0)
@@ -546,7 +546,7 @@ def build_perfmon_summary_table_xml(observations: dict) -> str:
                     f"to {page_file_percent(item['capture_maximum'])}%"
                 )
         else:
-            # Approved 12-17-2026: the busiest hour, then the capture average.
+            # The busiest hour, then the capture average.
             if item.get("busiest_hour_average") is not None:
                 observed_lines.append(
                     "Busiest hour "
@@ -1301,7 +1301,7 @@ def perfmon_finding_context(section_data: dict) -> str:
 
     if status == "Not Available":
         # "or less" follows the number, as in the Assessment by Area table:
-        # "5% or less of physical memory" (approved 12-11-2026).
+        # "5% or less of physical memory".
         note = re.sub(
             r"should be <= (\d+(?:\.\d+)?%?)([^.]*)\.",
             r"should be \1 or less\2.",
@@ -1315,7 +1315,7 @@ def perfmon_finding_context(section_data: dict) -> str:
         )
 
     if section_data.get("peak_since_restart") and maximum:
-        # Approved wording, 12-10-2026. Memory Health is judged on the peak
+        # Memory Health is judged on the peak
         # since the last restart.
         limit_number = str(section_data.get("limit_value", "")).strip()
         sentences = [
@@ -1326,7 +1326,7 @@ def perfmon_finding_context(section_data: dict) -> str:
             sentences.append(f"The limit is {limit_number}%.")
         return f"{label}. {' '.join(sentences)}{see}"
 
-    # Approved layout, 12-17-2026. The cell gives the numbers that set the
+    # The cell gives the numbers that set the
     # status and nothing else. The area section holds the full reading.
     if section_data.get("per_sample"):
         sentences = []
@@ -1511,8 +1511,7 @@ def render_perfmon_scorecard(observations: dict, output_path: Path) -> Path | No
     # section name is short ("Storage Queue Depth"), versus the raw per-disk
     # counter names that ran the panel off the page; per-disk detail charts are
     # still inserted separately. Section-level average/threshold/status drive the
-    # value/marker/pill (busiest-hour average under the two-number rule,
-    # 12-17-2026 per Duncan).
+    # value/marker/pill (busiest-hour average under the two-number rule).
     counters = []
     findings_summary = {"critical": 0, "warning": 0, "cannotVerify": 0}
     finding_ids: list[str] = []

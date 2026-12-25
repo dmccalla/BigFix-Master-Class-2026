@@ -15,7 +15,7 @@ param(
 # This body is embedded in the BES tasks by service_transition_commands.py.
 # It runs around the steps that create a cleanup action through the API.
 #
-# Limits approved on 12-21-2026 as proposed Health Check policy.
+# These limits are local Health Check policy.
 # They are not measured values and not product documentation values.
 #   probe  The Root Server API must answer within 15 minutes. Each request
 #          has a 10-second timeout. After an unsuccessful attempt, check
@@ -25,7 +25,7 @@ param(
 #   login  The task starts the command with runhidden, so it writes a result
 #   post   marker to HCOutFile. This body waits at most 5 minutes for the
 #          marker. At the limit it ends the command and what it started.
-#          A BigFix override timeout was not used. In the lab on 12-21-2026
+#          A BigFix override timeout was not used. In the lab
 #          it ended the whole action with no exit code and no log line.
 # Exit codes for the Console:
 #   104  login failed. A timeout returns 107 and a missing result returns 1.

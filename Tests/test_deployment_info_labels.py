@@ -9,7 +9,7 @@
 DI-054 and DI-055 count relays that have not reported for 1 day and for
 7 days. Each needs its own label, so a report table never shows two rows
 with one name. DI-114 counts operators who logged in within four weeks, and
-its label says so. The labels were corrected on 12-23-2026 (approved). The
+its label says so. The
 queries, thresholds and scoring are unchanged.
 
 It reads the task files only. The lab run covers a live collection.

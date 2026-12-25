@@ -267,7 +267,7 @@ def _sample_finding() -> dict:
 
 
 def test_memory_health_is_judged_on_the_peak_since_restart() -> None:
-    """Approved 12-10-2026. An average under the limit no longer passes a peak
+    """An average under the limit no longer passes a peak
     over it, and the counts and window that describe the capture are gone."""
     # 3% and 30% of a 4 GiB page file are 1% and 10% of 12 GiB of RAM. The
     # average, 4%, is under the 5% limit. The peak, 10%, is over it.

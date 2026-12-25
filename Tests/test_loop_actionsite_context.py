@@ -1061,7 +1061,7 @@ def test_discovers_udp_notification_csv_near_client_loop_input(
 
 
 def test_relevant_counts_name_the_content_capture(tmp_path: Path) -> None:
-    """Duncan, 10-21: only the counts that differ from the Deployment Overview
+    """Only the counts that differ from the Deployment Overview
     name their capture. Every other row is unchanged."""
     deploy = tmp_path / "Deployment_Information"
     deploy.mkdir()

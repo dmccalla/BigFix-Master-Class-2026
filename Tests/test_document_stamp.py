@@ -4,7 +4,7 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""Focused tests for the document stamp (Document_Stamp_Handoff_2026-09-07).
+"""Focused tests for the document stamp.
 
 One helper formats the stamp line for every run document. These tests pin the
 exact string, the blank-value dashes, the Word placement rule (one body

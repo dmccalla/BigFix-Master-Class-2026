@@ -1351,7 +1351,7 @@ def _fixlets_tasks_relevant_total(pressure: ActionSitePressure) -> int | None:
 
 def _content_as_of(pressure: ActionSitePressure) -> str:
     """Names the capture behind a relevant count, which the Deployment Overview
-    can show from a different capture (Duncan, 10-21)."""
+    can show from a different capture."""
     if not pressure.content_captured:
         return ""
     return f", as of the {pressure.content_captured} capture"
@@ -2550,7 +2550,7 @@ def parse_udp_receiving(value: Any) -> bool | None:
 
 
 # The group for devices in the loop capture that have no record in the UDP
-# capture. Their relay and address are not known. Approved wording, 12-10-2026.
+# capture. Their relay and address are not known.
 NOT_IN_UDP_CAPTURE = "Not in UDP capture"
 
 
@@ -3088,7 +3088,7 @@ def log_udp_capture_checks(
     processed: list[ProcessedRow],
 ) -> None:
     """Warn when the two UDP sources disagree, and count devices the UDP
-    capture leaves out. Approved wording, 12-10-2026."""
+    capture leaves out."""
     if udp_summary is None:
         return
     differing, shared = udp_capture_disagreement(df, computer_column, udp_summary)
@@ -5001,7 +5001,7 @@ def workbook_reference(worksheet: str, workbook_name: str) -> str:
     return f"See the {worksheet} worksheet in {target} for the complete list."
 
 
-# Points each device earns for its loop group (Duncan's option B, 10-19).
+# Points each device earns for its loop group.
 LOOP_GROUP_POINTS = {"Healthy": 100, "Good": 85, "Warning": 67, "Critical": 34}
 UNREPORTED_GROUPS = {"Not reported", "Unknown"}
 
@@ -5058,7 +5058,6 @@ def add_capped_rollup_table(
             if str(row[0]) not in UNREPORTED_GROUPS | {NOT_IN_UDP_CAPTURE}
         )
         note = f"Showing {MINI_REPORT_ROLLUP_LIMIT} of {named:,} {noun}."
-        # Approved wording, 12-10-2026.
         not_in_capture = sum(
             _rollup_device_count(row) for row in rows if str(row[0]) == NOT_IN_UDP_CAPTURE
         )

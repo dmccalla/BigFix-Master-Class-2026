@@ -90,7 +90,7 @@ _SUBPROCESS_KWARGS = hidden_subprocess_kwargs()
 COUNTERS = [
     # PRF-INF-01: Storage Queue Depth. Current is one instant per reading. Avg.
     # is the mean queue across the interval, so it catches a backlog between
-    # readings. The area takes its worst counter (M4, 12-11-2026).
+    # readings. The area takes its worst counter.
     r"\PhysicalDisk(*)\Current Disk Queue Length",
     r"\PhysicalDisk(*)\Avg. Disk Queue Length",
     # PRF-INF-02: Storage Latency  (rendered as Avg. Disk ms/Transfer after x1000)
@@ -163,8 +163,8 @@ def counter_analysis_series(series: pd.Series, name: str) -> pd.Series:
 
 
 # ---------------------------------------------------------------------------
-# Status rule, approved 12-17-2026. It replaces the capture average rule of
-# 2026-07-02, under which the length of the capture decided the result.
+# The status rule replaces the capture average because capture length
+# otherwise decides the result.
 #
 # Each counter is read two ways: its average across the whole capture and its
 # average across its busiest hour.
@@ -179,7 +179,7 @@ def counter_analysis_series(series: pd.Series, name: str) -> pd.Series:
 # ---------------------------------------------------------------------------
 BUSIEST_WINDOW = pd.Timedelta(hours=1)
 
-# Network Health, approved 12-17-2026. Any packet error or discard is Advisory.
+# Network Health. Any packet error or discard is Advisory.
 # The area fails when more than this percent of readings show an increase. The
 # NFR guide says the counters "should approach zero" and gives no number, so
 # this percent is our own value.
@@ -192,7 +192,7 @@ ADVISORY_UNDER_FLOOR = "under_floor"
 ADVISORY_PACKET_ISOLATED = "packet_isolated"
 
 # Storage Operations has no pass or fail limit, so it is shown for context and
-# left out of the score (approved 12-17-2026).
+# left out of the score.
 NOT_SCORED = "Not Scored"
 UNSCORED_AREAS = frozenset({"Storage Operations"})
 
@@ -306,7 +306,7 @@ COMMIT_LIMIT_MISSING = "capture has no Memory Commit Limit counter"
 
 # PerfMon writes this for the Memory Health counter's PeakViolationWindow. The
 # counter holds one value until the server restarts, so a breach window means
-# nothing. Approved wording, 12-10-2026.
+# nothing.
 PEAK_SINCE_RESTART_WINDOW = (
     "Not applicable. The counter holds the peak since the last restart."
 )
@@ -482,7 +482,7 @@ def counter_category(name: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-# Approved wording, 12-17-2026. The area is context only and is not scored.
+# The area is context only and is not scored.
 STORAGE_OPERATIONS_NOTE = (
     "Context only. Not scored. The guide's 5,000 transfers per second describes "
     "what the storage should support."
@@ -614,7 +614,7 @@ def get_threshold(
             "critical": 0,
             "warn": None,
             "label": "~= 0 increase (no packet errors/discards)",
-            # Short on purpose (Duncan, 12-17-2026). How an increase is
+            # Short on purpose. How an increase is
             # counted is on the workbook's How Results Are Judged sheet.
             "note": "Packet errors and discards should approach zero.",
         }
@@ -628,7 +628,7 @@ def get_threshold(
 
     if "Usage_Peak" in name:
         note = (
-            # Short on purpose (Duncan, 12-17-2026). The capture heading names
+            # Short on purpose. The capture heading names
             # the server the capture came from. The no-break space keeps the
             # number and "GB" on one line in a narrow table cell.
             f"<= 5% of physical memory. This server has {memory_gb}\u00a0GB."
@@ -705,7 +705,6 @@ SECTION_COUNTER_RULES: "OrderedDict[str, list[str]]" = OrderedDict(
 # How Results Are Judged. One row per area. The workbook prints this sheet so a
 # consultant can see what the module did. Docs/Reference/Perfmon_Counter_Reference.md
 # holds the same rules for maintainers. Change both together.
-# Approved wording, 12-17-2026.
 # ---------------------------------------------------------------------------
 JUDGING_SHEET = "How Results Are Judged"
 JUDGING_HEADERS = ["Area", "NFR item", "Counter", "Limit", "Pass", "Advisory", "Fail"]
@@ -817,7 +816,7 @@ def status_rank(status: str) -> int:
 
 
 # The labels a reader sees. The workbook, the report and the scorecard use the
-# same five (approved 12-17-2026).
+# same five.
 STATUS_LABELS = {
     "OK": "Pass",
     "Warning": "Advisory",
@@ -846,7 +845,7 @@ def fmt_number(value) -> str:
     return f"{number:.2f}"
 
 
-# Units on the average, peak and limit, by area (approved 10-20). Queue lengths,
+# Units on the average, peak and limit, by area. Queue lengths,
 # Storage Operations and Network Health have none.
 AREA_UNITS = {
     "Storage Latency": " ms",
@@ -1036,10 +1035,10 @@ def observation_for_findings(section: str, section_findings: list[dict]) -> dict
     over_count = f"{violations:,} of {samples:,} readings"
     highest = f"The highest reading was {maximum}{unit}."
 
-    # Approved wording, 12-17-2026. Each sentence carries one number, so the
+    # Each sentence carries one number, so the
     # paragraph reads as a list of facts.
     if peak_basis and status in {"Critical", "OK"}:
-        # Approved wording, 12-10-2026. The counter holds its peak since the
+        # The counter holds its peak since the
         # last restart, so it is judged on the peak.
         result = (
             f"The standard was {'not met' if status == 'Critical' else 'met'}. "
@@ -1854,7 +1853,7 @@ def analyze(
         w_pct = round(n_warn / n_samp * 100, 2) if n_samp > 0 else 0.0
 
         # The counter's overall status follows the two-number rule: the capture
-        # average and the busiest hour (approved 12-17-2026, see BUSIEST_WINDOW).
+        # average and the busiest hour (see BUSIEST_WINDOW).
         # A packet counter is judged on how many readings show an increase.
         packet = is_packet_counter(col)
         busy = None if packet else busiest_hour(analysis_df[col], df["Time"])
@@ -2518,7 +2517,7 @@ def export_png_charts(
         true_max_str = fmt_number(max_raw)
         scale_note = f"Y-Axis: 0 to {fmt_number(amax)}  |  Actual peak: {true_max_str}  |  Readings: {finding.get('Samples', len(raw_vals))}"
         # Every reading the display cap altered gets a marker at the cap, not
-        # only the peak (P4, 12-11-2026).
+        # only the peak.
         capped_times = pd.to_datetime(
             pd.Series(finding.get("CappedSampleTimes") or [], dtype="object"),
             errors="coerce",

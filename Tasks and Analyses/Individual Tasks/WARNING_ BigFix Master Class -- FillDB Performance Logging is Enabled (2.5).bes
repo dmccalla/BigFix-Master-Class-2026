@@ -188,7 +188,7 @@ if {(parameter "res") is "y"}
 
 // The enable task writes its logs and README under driveLetter. Use the same drive here.
 // driveLetter is the drive that holds the BigFix Client, or C: when BESClient.exe is not found.
-// To keep the results on another drive, set it here and in every other task (Health Check rule of 12-23-2026).
+// To keep the results on another drive, set it here and in every other task.
 parameter "driveLetter" = "{if (exists regapp "BESClient.exe") then (name of drive of regapp "BESClient.exe") else "C:"}"
 parameter "checkType" = "Platform"
 parameter "rootFolder" = "{parameter "driveLetter" & "\BigFix_Master_Class\" & parameter "checkType"}"
@@ -203,8 +203,8 @@ parameter "fillDBPerfNoticeFolder" = "{if (exists values whose (it contains "\")
 //*
 
 // Stop before any change if a saved value has no saved registry type. The type is not guessed:
-// a documented default does not show the customer's original type (Health Check rule of
-// 12-22-2026). Exit code 117.
+// a documented default does not show the customer's original type.
+// Exit code 117.
 if {((concatenation " " of (((if ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Path_Original" of client) and not (exists values whose (it = "REG_SZ" or it = "REG_DWORD") of settings "__FillDB_Perf_Logs_Path_Type" of client)) then "PerformanceDataPath" else ""); (if ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Enabled_Original" of client) and not (exists values whose (it = "REG_SZ" or it = "REG_DWORD") of settings "__FillDB_Perf_Logs_Enabled_Type" of client)) then "EnablePerformanceLogging" else ""); (if ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Size_Original" of client) and not (exists values whose (it = "REG_SZ" or it = "REG_DWORD") of settings "__FillDB_Perf_Logs_Size_Type" of client)) then "PerfLogFileSizeLimit" else "")) whose (it != "")))) != ""}
 	waithidden powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'MasterClassWorkbench\ServiceTransitions.log'; $m = [DateTime]::UtcNow.ToString('o') + ' [FillDB performance logging registry check] FAILED with exit code 117. These saved values have no saved registry type: {((concatenation " " of (((if ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Path_Original" of client) and not (exists values whose (it = "REG_SZ" or it = "REG_DWORD") of settings "__FillDB_Perf_Logs_Path_Type" of client)) then "PerformanceDataPath" else ""); (if ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Enabled_Original" of client) and not (exists values whose (it = "REG_SZ" or it = "REG_DWORD") of settings "__FillDB_Perf_Logs_Enabled_Type" of client)) then "EnablePerformanceLogging" else ""); (if ((exists values whose (it != "__NOT_SET__") of settings "__FillDB_Perf_Logs_Size_Original" of client) and not (exists values whose (it = "REG_SZ" or it = "REG_DWORD") of settings "__FillDB_Perf_Logs_Size_Type" of client)) then "PerfLogFileSizeLimit" else "")) whose (it != ""))))}. No logging settings were changed for this service by this attempt.'; Write-Output $m; [void](New-Item -ItemType Directory -Force -Path (Split-Path $p)); Add-Content -LiteralPath $p -Value $m -ErrorAction SilentlyContinue; exit 117"
 	continue if {exit code of action = 0}
@@ -276,8 +276,8 @@ setting delete "__FillDB_Perf_Logs_Size_Type" on "{now}" for client
 setting delete "__FillDB_Perf_Logs_Custom" on "{now}" for client
 
 else
-	// Only Y or y confirms. Any other answer stops here with -1 (Health Check rule of 12-24-2026).
-	// A bare exit -1 reports the action as Fixed. A process that returns -1 and a failed continue if report Failed with -1 (lab, 12-24-2026).
+	// Only Y or y confirms. Any other answer stops here with -1.
+	// A bare exit -1 reports the action as Fixed. A process that returns -1 and a failed continue if report Failed with -1.
 	waithidden cmd.exe /C exit -1
 	continue if {exit code of action = 0}
 endif]]></ActionScript>

@@ -8,12 +8,12 @@
 """document_stamp.py -- the one place the document stamp is formatted.
 
 Every document a run produces carries the customer name and the assessment
-dates in its body (Document_Stamp_Handoff_2026-09-07). One function builds
+dates in its body. One function builds
 the string so the wording, the date format, and the separator never drift
 between generators. The placement helpers here move content around without
 formatting anything themselves.
 
-Known exception (ruled 2026-09-07): Findings_Scoring_Review.xlsx is not
+Known exception: Findings_Scoring_Review.xlsx is not
 stamped. Its Scoring Data sheet is read by fixed row numbers throughout
 get_hc_scoring, so shifting row 1 would break the validation readers and
 refresh-mode reuse of consultant workbooks from earlier builds. Its existing

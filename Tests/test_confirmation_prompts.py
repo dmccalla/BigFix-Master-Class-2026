@@ -9,10 +9,10 @@
 The tasks ask the operator to confirm before they change logging or restart a
 service. Any other answer must fail the action with exit code -1, "Operator
 confirmation not received", before anything changes. That includes N, a blank
-answer and an unexpected one (Health Check rule of 12-24-2026).
+answer and an unexpected one.
 
 The Console status matters as much as the code. A bare ActionScript exit ends
-the action as Fixed, whatever its code (lab probes 3256 and 3258, 12-24-2026).
+the action as Fixed, whatever its code.
 So the stop runs a process that returns the code, and a continue if then fails
 the action. The Console shows Failed with that code (probes 3257 and 3259). On
 Linux the client reports a process exit of 255 as -1.

@@ -6,7 +6,6 @@
 
 """Task names quoted in the logging tasks match real Console titles.
 
-Codex row 9.4 of the logging wording draft, approved on 12-22-2026.
 An Enable task names the POST HEALTH CHECK ONLY task under its checkbox and the
 Restore Custom task in its notes and README. Its README also names the scheduled
 reset action it creates. A renamed task leaves these quotes behind unless a test

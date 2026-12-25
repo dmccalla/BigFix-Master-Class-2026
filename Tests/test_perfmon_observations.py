@@ -175,7 +175,7 @@ def test_observation_uses_short_threshold_text_for_memory() -> None:
     observations = get_perfmon_charts.build_perfmon_observations(findings, [])
     text = observations["sections"]["Memory Health"]["observation"]
 
-    # Memory Health is judged on the peak since restart (approved 12-10-2026).
+    # Memory Health is judged on the peak since restart.
     assert (
         "Page file use peaked at 12.2% of physical memory since the server last "
         "started. The limit is 5%."
@@ -311,7 +311,7 @@ def test_analyze_reports_packet_increases_not_cumulative_values() -> None:
 
 
 def test_peak_is_rounded_once_at_display(monkeypatch, tmp_path: Path) -> None:
-    """A peak of 32.949 prints 32.9 everywhere, never 33.0 (P1, 12-11-2026)."""
+    """A peak of 32.949 prints 32.9 everywhere, never 33.0."""
     import matplotlib.figure
 
     counter = "Processor_Total_Privileged_Time"
@@ -1675,7 +1675,7 @@ def test_append_perfmon_capture_section_adds_supplemental_content(
     findings = next(
         table for table in report.tables if table.cell(0, 0).text == "Finding ID"
     )
-    # One paragraph per action (approved 12-17-2026).
+    # One paragraph per action.
     status, context, label, *actions = findings.cell(1, 2).paragraphs
     assert status.text == "Fail."
     assert status.runs[0].bold
@@ -1857,7 +1857,7 @@ def test_total_disk_queue_names_the_supplied_disk_count_as_its_source() -> None:
 
     assert "Confidence" not in finding
     assert finding["ThresholdSource"] == "Disk context: Parameter Supplied"
-    # Duncan, 12-17-2026: the report gives no confidence rating. The
+    # The report gives no confidence rating. The
     # workbook's Environment sheet records where each hardware value came from.
     assert "onfidence" not in text
     assert "inferred or not supplied" not in text
@@ -2186,7 +2186,7 @@ def test_memory_health_mini_report_row_uses_the_approved_wording() -> None:
 
 
 def test_memory_health_pass_uses_the_approved_wording() -> None:
-    """Approved 12-10-2026: the pass case opens "The standard was met." and
+    """The pass case opens "The standard was met." and
     leaves PRF-INF-09 out of the Mini Report findings."""
     observations = _memory_health_observations(status="OK", peak=3.0)
     text = observations["sections"]["Memory Health"]["observation"]

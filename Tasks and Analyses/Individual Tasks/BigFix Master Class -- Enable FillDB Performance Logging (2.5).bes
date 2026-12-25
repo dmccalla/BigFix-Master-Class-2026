@@ -363,7 +363,7 @@ parameter "res" = "{parameter "restart" of action as string as lowercase}"
 if {(parameter "res") is "y"}
 
 // driveLetter is the drive that holds the BigFix Client, or C: when BESClient.exe is not found.
-// To keep the results on another drive, set it here and in every other task (Health Check rule of 12-23-2026).
+// To keep the results on another drive, set it here and in every other task.
 parameter "driveLetter" = "{if (exists regapp "BESClient.exe") then (name of drive of regapp "BESClient.exe") else "C:"}"
 parameter "checkType" = "Platform"
 parameter "rootFolder" = "{parameter "driveLetter" & "\BigFix_Master_Class\" & parameter "checkType"}"
@@ -424,7 +424,7 @@ folder create "{parameter "fillDBPerfLogsFolder"}"
 // holds its saved settings and that release's WARNING task would still treat the logging as on
 // (exit code 117). Those releases saved under names this task does not read. The check cannot
 // see an earlier Disable action that is still open, so the upgrade steps still apply. Earlier
-// saved records are left in place (Health Check rule of 12-22-2026).
+// saved records are left in place.
 if {(exists values of settings "__FillDB_Perf_Logs_Backup_Value" of client) AND (exists values of settings "__FillDB_Perf_Logs_Expiration" of client) AND (not exists values of settings "__FillDB_Perf_Logs_Capture_ID" of client) AND (exists value "EnablePerformanceLogging" whose (it as string = "1") of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry)}
 	waithidden powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'MasterClassWorkbench\ServiceTransitions.log'; $m = [DateTime]::UtcNow.ToString('o') + ' [FillDB performance logging saved settings check] FAILED with exit code 117. Settings saved by an earlier version of the collection tasks are still on this computer: {(concatenation " " of (((if exists values of settings "__FillDB_Perf_Logs_Backup_Value" of client then "__FillDB_Perf_Logs_Backup_Value" else ""); (if exists values of settings "__FillDB_Perf_Logs_Expiration" of client then "__FillDB_Perf_Logs_Expiration" else "")) whose (it != "")))}. No logging settings were changed for this service by this attempt.'; Write-Output $m; [void](New-Item -ItemType Directory -Force -Path (Split-Path $p)); Add-Content -LiteralPath $p -Value $m -ErrorAction SilentlyContinue; exit 117"
 	continue if {exit code of action = 0}
@@ -432,7 +432,7 @@ endif
 
 // Stop before any change if a value this task manages has a registry type that the restore cannot
 // write back (exit code 116), or if an earlier capture left a saved value with no saved type
-// (exit code 117). Only REG_SZ and REG_DWORD are restored (Health Check rule of 12-22-2026).
+// (exit code 117). Only REG_SZ and REG_DWORD are restored.
 if {((if exists key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry then (concatenation " " of names of values whose ((name of it as lowercase = "performancedatapath" or name of it as lowercase = "enableperformancelogging" or name of it as lowercase = "perflogfilesizelimit") and (type of it as string != "REG_SZ" and type of it as string != "REG_DWORD")) of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry) else "")) != ""}
 	waithidden powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'MasterClassWorkbench\ServiceTransitions.log'; $m = [DateTime]::UtcNow.ToString('o') + ' [FillDB performance logging registry check] FAILED with exit code 116. These values have a registry type the restore cannot write back: {((if exists key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry then (concatenation " " of names of values whose ((name of it as lowercase = "performancedatapath" or name of it as lowercase = "enableperformancelogging" or name of it as lowercase = "perflogfilesizelimit") and (type of it as string != "REG_SZ" and type of it as string != "REG_DWORD")) of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry) else ""))}. No logging settings were changed for this service by this attempt.'; Write-Output $m; [void](New-Item -ItemType Directory -Force -Path (Split-Path $p)); Add-Content -LiteralPath $p -Value $m -ErrorAction SilentlyContinue; exit 116"
 	continue if {exit code of action = 0}
@@ -442,7 +442,7 @@ if {((concatenation " " of (((if ((exists values whose (it != "__NOT_SET__") of 
 	continue if {exit code of action = 0}
 endif
 
-// Start of a capture (Health Check rule of 12-22-2026). No Capture_ID means no capture is open.
+// Start of a capture. No Capture_ID means no capture is open.
 // List the managed settings that differ from their factory values now, before this task changes
 // them. The reset keeps the list as its record for the delivery notes. An absent setting and an
 // explicit factory value both count as default. A list that is not empty means the customer has
@@ -468,7 +468,7 @@ setting "__FillDB_Perf_Logs_Size_Original"="{if exists value "PerfLogFileSizeLim
 setting "__FillDB_Perf_Logs_Size_Type"="{if exists value "PerfLogFileSizeLimit" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry then (type of value "PerfLogFileSizeLimit" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry as string) else "__NOT_SET__"}" on "{parameter "action issue date" of action}" for client
 endif
 // Every Enable marks the capture open, with or without a scheduled reset, so the POST HEALTH
-// CHECK ONLY task can end it (Health Check rule of 12-22-2026).
+// CHECK ONLY task can end it.
 // The generated cleanup action runs only while the Capture_ID setting below holds this action's ID. A later run replaces the ID, so an older cleanup action cannot act on a later capture.
 setting "__FillDB_Perf_Logs_Capture_ID"="{id of action}" on "{parameter "action issue date" of action}" for client
 
@@ -586,8 +586,8 @@ createfile until _END_
 //*
 //*     Reset FillDB performance logging to factory defaults.
 //*
-// The scheduled reset and the POST HEALTH CHECK ONLY task run this same block (Health Check
-// rule of 12-22-2026). It never changes the saved customer settings. Only Restore Custom writes
+// The scheduled reset and the POST HEALTH CHECK ONLY task run this same block.
+// It never changes the saved customer settings. Only Restore Custom writes
 // them back.
 // The factory values are written and FillDB restarts only when a managed value differs from its
 // factory value or type, or when an earlier reset wrote the values but could not confirm its
@@ -729,8 +729,8 @@ continue if {exit code of action = 0}
 endif
 
 else
-	// Only Y or y confirms. Any other answer stops here with -1 (Health Check rule of 12-24-2026).
-	// A bare exit -1 reports the action as Fixed. A process that returns -1 and a failed continue if report Failed with -1 (lab, 12-24-2026).
+	// Only Y or y confirms. Any other answer stops here with -1.
+	// A bare exit -1 reports the action as Fixed. A process that returns -1 and a failed continue if report Failed with -1.
 	waithidden cmd.exe /C exit -1
 	continue if {exit code of action = 0}
 endif]]></ActionScript>

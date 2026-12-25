@@ -6,8 +6,8 @@
 
 """Execute the shipped API step PowerShell with a fake clock and a local server.
 
-The API step runs around each cleanup post in the logging tasks. Limits
-approved on 12-21-2026: 15 minutes for the Root Server API to
+The API step runs around each cleanup post in the logging tasks.
+Allow 15 minutes for the Root Server API to
 answer, 5 minutes each for the login and the post. A fake Start-Sleep
 advances virtual time, so the limits are reached in seconds. The web server
 and the cmd.exe processes are real and local. No BigFix server is used.
@@ -194,7 +194,7 @@ def test_login_failure_logs_the_error_without_password_lines(tmp_path):
 
 
 def test_login_failure_with_no_output_says_so(tmp_path):
-    # Seen in the lab on 12-21-2026: a failed iem login -q left no logged
+    # A failed iem login -q left no logged
     # output. The log must say that rather than end at "output:".
     out = _out_file(tmp_path, "__HC_STEP_FAILED__\r\n")
     result, log = run_step(tmp_path, "login", str(out))

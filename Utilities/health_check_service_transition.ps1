@@ -14,7 +14,7 @@ param(
 # This body is embedded in the BES tasks by service_transition_commands.py.
 # Pending is a Windows service state, not evidence that an elapsed limit failed.
 #
-# Limits approved on 12-21-2026 as proposed Health Check policy.
+# These limits are local Health Check policy.
 # They are not measured values and not product documentation values. One
 # limit covers the whole request. A retry, a recovery step or a state change
 # never resets it.

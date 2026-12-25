@@ -50,7 +50,6 @@ TASKS = sorted(SITE.rglob("*.bes"))
 FILLDB_KEY = r"HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB"
 ROOT_GATE = "(windows of operating system) AND (exists main gather service) AND (not exists relay service)"
 LOGDIR = "MasterClassWorkbench"
-# Approved wording of 12-22-2026.
 SENTENCE = "Settings saved by an earlier version of the collection tasks are still on this computer: "
 CHECK_END = ". No logging settings were changed for this service by this attempt.'"
 
@@ -236,7 +235,7 @@ CHANGE = re.compile(r'^(reg(set|delete) |setting (delete )?")')
 
 @pytest.mark.parametrize("path,keys,gated", SCOPE, ids=[p.name[:70] for p, _, _ in SCOPE])
 def test_the_check_runs_before_any_change(path, keys, gated):
-    """Design decision of 12-22-2026: an unfinished capture blocks the new task before
+    """An unfinished capture blocks the new task before
     that service is stopped or its settings are changed."""
     lines = _lines(path)
     start = next(i for i, line in enumerate(lines) if "<ActionScript" in line)

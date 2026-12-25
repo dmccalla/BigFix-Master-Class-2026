@@ -4,7 +4,7 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""How a PerfMon counter is judged (approved by Duncan, 12-17-2026).
+"""How a PerfMon counter is judged.
 
 A counter is read two ways: its average across the capture and its average
 in its busiest hour.
@@ -160,7 +160,7 @@ def test_two_number_rule_on_a_virtual_machine(average, busiest, expected) -> Non
 
 
 def test_a_nightly_backup_hour_is_advisory_and_not_a_failure() -> None:
-    """Duncan, 12-17-2026: an hour of backups at night must not fail."""
+    """An hour of backups at night must not fail."""
     values = _day_with_busy_hours(quiet=0.5, busy=3.0, busy_minutes=60)
 
     finding = _capture(LATENCY, values)[0]
@@ -460,7 +460,7 @@ def test_the_workbook_gets_the_judging_sheet(tmp_path) -> None:
 
 
 def test_no_confidence_rating_reaches_the_reader(tmp_path) -> None:
-    """Duncan, 12-17-2026: the report gives no confidence rating. It was
+    """The report gives no confidence rating. It was
     never approved and it makes a customer question the results."""
     import json
 

@@ -4,7 +4,7 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""Cases the 10-19-2026 lab run exposed that the sample data did not carry.
+"""Cases a lab run exposed that the sample data did not carry.
 
 A Top 10 row can be a Retrieved Property, which has an interval the capture
 does not hold. The UDP BESAPI capture has no header row, and the lab
@@ -24,7 +24,7 @@ RETRIEVED = (
 )
 SITE = "Background Evaluation of External Site: BES Support"
 
-# Answer lines as the lab collector wrote them on 10-19-2026.
+# Answer lines as the lab collector wrote them.
 LAB_UDP_ANSWERS = [
     "BFRELAY1, 192.168.4.8, BFROOT1.dmc.lab:52311, Not Reported",
     "BFPLUGINPORTAL, 192.168.4.7, BFROOT1.dmc.lab:52311, True",
@@ -201,7 +201,7 @@ def test_rollup_note_counts_only_named_relays(tmp_path: Path) -> None:
 def test_rollup_note_names_devices_missing_from_the_udp_capture(
     noun: str, known: str
 ) -> None:
-    """Approved 12-10-2026: the 77 devices have no record in the UDP capture.
+    """The 77 devices have no record in the UDP capture.
     They are not Clients that failed to report."""
     from docx import Document
 
@@ -220,7 +220,7 @@ def test_rollup_note_names_devices_missing_from_the_udp_capture(
 
 
 def test_rollup_note_uses_the_singular_for_one_missing_device() -> None:
-    """Approved 12-10-2026: the singular form of the note."""
+    """The singular form of the note."""
     from docx import Document
 
     rows = [[f"relay{i:02d}", "1"] for i in range(11)] + [["Not in UDP capture", "1"]]

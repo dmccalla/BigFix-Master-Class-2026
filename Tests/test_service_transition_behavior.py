@@ -251,7 +251,7 @@ def test_recovery_never_waits_past_the_limit(tmp_path):
 
 
 def test_stop_that_still_reads_running_for_a_moment_is_not_a_failure(tmp_path):
-    # Lab, 12-21-2026: bes-mcp-server read Running 90 ms after the stop request,
+    # In testing, bes-mcp-server read Running 90 ms after the stop request,
     # then went straight to Stopped. The action must not fail on that.
     result, log = run_transition(tmp_path, "Stopped", lateStop=2)
     assert result["ok"] and result["state"] == "Stopped"

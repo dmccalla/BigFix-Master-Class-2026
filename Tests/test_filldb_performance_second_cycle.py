@@ -9,8 +9,8 @@
 The reset writes the factory values: EnablePerformanceLogging 1 and an empty
 PerformanceDataPath. FillDB writes no performance log then. A missing path
 means the same. The Enable must read either one as "logging not set", so a
-second collection can start after a successful reset (design decision of
-12-22-2026). The earlier-release compatibility check is a separate test.
+second collection can start after a successful reset.
+The earlier-release compatibility check is a separate test.
 
 The test walks two collection cycles on the registry values the task writes.
 It reads the task file only. The lab run covers the same steps on a live server.

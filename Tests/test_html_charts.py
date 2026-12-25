@@ -452,7 +452,7 @@ def test_perfmon_scorecard_keeps_exempt_header_and_simple_metric_cards() -> None
 
 
 def test_perfmon_scorecard_names_the_area_judged_on_its_peak() -> None:
-    """Approved 12-10-2026: Memory Health shows the page file peak since the
+    """Memory Health shows the page file peak since the
     last restart, so the subtitle names it and its tile says so."""
     html = html_charts._build_html("perfmon", {}, card_width=960)
     section = html[
@@ -463,7 +463,7 @@ def test_perfmon_scorecard_names_the_area_judged_on_its_peak() -> None:
         "values are ${basis}${peakNote}" in section
         and "` except ${peakAreas.join(' and ')}`" in section
     )
-    # Approved 12-17-2026: a tile shows the busiest-hour average. A capture
+    # A tile shows the busiest-hour average. A capture
     # of one hour or less has none, so its tiles show the capture average.
     assert (
         "d.valueBasis === 'busiest' ? 'busiest-hour averages' : 'capture averages'"
@@ -626,7 +626,7 @@ def test_rollup_findings_footers_use_traceable_summaries() -> None:
 
 
 def test_what_needs_attention_overflow_copy_matches_design() -> None:
-    """The design is Duncan's ruling of 2026-09-07, applied in commit 7652327.
+    """The design follows commit 7652327.
 
     Verbatim: "WNA cards. Drop the two-card cap. Cards for every Critical and
     High finding. Remainder line reads 'N Medium and N Low in Findings and

@@ -4,7 +4,7 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""The logging tasks use the four terms approved on 12-22-2026.
+"""The logging tasks use four standard terms.
 
 - Enable saves the original settings and starts diagnostic logging.
 - Reset applies factory defaults. The scheduled reset, Day 4 and the POST

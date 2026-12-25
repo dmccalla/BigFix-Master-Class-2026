@@ -6,8 +6,7 @@
 
 """A failure must show as Failed in the Console, with its intended exit code.
 
-A bare ActionScript exit ends the action as Fixed, whatever its code (lab probes
-3256 and 3258, 12-24-2026). A failure path must run a process that returns the
+A bare ActionScript exit ends the action as Fixed, whatever its code. A failure path must run a process that returns the
 code and then fail a continue if. The Console then shows Failed with that code
 (probes 3257 and 3259). Checking the exit code alone is not enough.
 
@@ -33,7 +32,7 @@ TASKS = next(
     if (parent / "Tasks and Analyses").is_dir()
 )
 
-# Bare exits with a code other than 0, per task file, on 12-24-2026.
+# Bare exits with a code other than 0, per task file before migration.
 MIGRATED_CALLS = {
     "BigFix Master Class -- Collect Deployment Information (2.5).bes": 188,
 }

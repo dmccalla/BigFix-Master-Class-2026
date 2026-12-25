@@ -6,7 +6,7 @@
 
 """Every task builds its Results folder from one driveLetter parameter.
 
-Decision of 12-23-2026: driveLetter is a plain parameter near the top of each
+The driveLetter parameter is defined near the top of each
 task. Its default is the drive that holds the BigFix Client, with C: as the
 fallback. A consultant can change it to keep the results on another drive.
 Every Results path in the task is built from it. Nothing else picks the drive:

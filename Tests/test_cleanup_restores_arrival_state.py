@@ -6,12 +6,12 @@
 
 """Restore Custom puts back the logging found on arrival. Resets use factory defaults.
 
-The lab run of 12-21-2026 took the Web Reports WARNING a second time on a Root
+A lab run took the Web Reports WARNING a second time on a Root
 Server whose own Web Reports logging was on before the Health Check. No saved
 copy was left, so the WARNING wrote defaults and turned that logging off. The
 restart actions all exited 0. The cleanup was still wrong.
 
-The design decision of 12-22-2026 replaced option one:
+Capture and reset behavior:
 
 - The enable saves the settings found on arrival.
 - The scheduled reset, Day 4 and the POST HEALTH CHECK ONLY task reset logging
@@ -22,9 +22,9 @@ The design decision of 12-22-2026 replaced option one:
 - Restore Custom treats each value the same way. A saved value is written back.
   A value saved as originally absent (__NOT_SET__) is removed. A value with no
   saved copy is left as it is.
-- Normal FillDB logging stays on (design decision of 12-21-2026).
+- Normal FillDB logging stays on.
 
-The design decision of 12-22-2026 on registry types:
+Registry type handling:
 
 - The enable saves each registry value's type with its value, once. A repeated
   enable keeps the first value and type.
@@ -94,12 +94,12 @@ TYPE_BRANCH = re.compile(
 SAVE_DATE = re.compile(r' on "(\{[^}]*\}|[^"]*)" for client$')
 DELETE = re.compile(r'^setting delete "(__\w+)" on ')
 CHECK = re.compile(r"FAILED with exit code (11[67])\. ")
-# Approved wording of 12-22-2026. It names this service and this attempt,
+# The message names this service and this attempt,
 # because in a Day task an earlier step may already have changed another
 # service.
 CHECK_END = ". No logging settings were changed for this service by this attempt.'"
 STOP = "$Target='Stopped'"
-# Normal FillDB logging stays on, per the design decision of 12-21-2026. This is the
+# Normal FillDB logging stays on. This is the
 # only logging value a WARNING may write without a saved copy.
 ALWAYS_ON = (
     "regset",
@@ -287,7 +287,7 @@ def test_each_restore_writes_back_to_the_value_it_was_saved_from(task):
 
 @pytest.mark.parametrize("warning", WARNINGS, ids=lambda p: p.stem[-60:])
 def test_restore_custom_is_relevant_only_after_the_capture(warning):
-    """The design decision of 12-22-2026: Restore Custom is relevant when
+    """Restore Custom is relevant when
     custom settings were saved, the capture has ended and a restore would change
     the current settings. It removes the custom marker when it is done, so a
     second run is not relevant."""
@@ -341,7 +341,7 @@ ARRIVALS = {
     "string": ("custom", "REG_SZ"),
     "originally absent": ABSENT,
 }
-# Every task with a restore block. Since the design approval of 12-22-2026 that
+# Every task with a restore block. That
 # is each Restore Custom task.
 CLEANUPS = [p for p in TASKS if next(_restore_blocks(_lines(p)), None)]
 TYPED = [
@@ -450,8 +450,7 @@ def test_web_reports_logging_on_before_the_health_check_stays_on():
 
 # Product logging values. A scheduled reset may test Health Check markers, never
 # the logging state itself. Restore Custom tests the logging state on purpose. It
-# is relevant only when a restore would change it (design decision of
-# 12-22-2026).
+# is relevant only when a restore would change it.
 LOGGING_STATE = (
     '"LogOn"',
     '"EnabledLogs"',
@@ -492,7 +491,7 @@ def test_scheduled_reset_relevance_does_not_depend_on_the_logging_state(task):
 
 @pytest.mark.parametrize("post", POSTS, ids=lambda p: p.stem[-60:])
 def test_each_post_runs_while_a_capture_is_open(post):
-    """The design decision of 12-22-2026: the POST task may run during an
+    """The POST task may run during an
     active capture. It ends the capture and keeps the saved settings."""
     text = post.read_text(encoding="utf-8-sig")
     prefix = re.search(
@@ -523,8 +522,8 @@ def test_relay_and_root_post_turn_verbose_logging_off(server):
     assert any(drift in r and "DRIFTED" in r for r in _relevance(text)), post.name
 
 
-# The design decision of 12-22-2026: POST applies the documented values and
-# registry types. Since the design approval of 12-22-2026 the scheduled reset
+# POST applies the documented values and
+# registry types. The scheduled reset
 # and Day 4 do the same, and only Restore Custom puts back the saved values.
 # Product logging documentation, r_logfiles.html (read 12-22-2026).
 WEB_REPORTS_KEY = r"HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\BESReports"
@@ -602,7 +601,7 @@ def test_filldb_performance_post_writes_the_hcl_values_and_types():
 def test_filldb_debug_post_turns_debug_off_and_keeps_normal_logging_on():
     """The POST covers debug logging left on with no saved values. The product documentation
     lists DebugOut as empty, which stops all FillDB logging, so DebugOut points at
-    FillDB.log in the data folder (design decision of 12-21-2026)."""
+    FillDB.log in the data folder."""
     text = _post("FillDB Debug").read_text(encoding="utf-8-sig")
     relevance = " ".join(_relevance(text))
     assert "DEBUG LOGGING IS OFF" not in relevance
@@ -661,8 +660,8 @@ def test_every_registry_save_records_its_type_in_the_same_guard(task):
         date = SAVE_DATE.search(line)[1]
         reg = f'value "{value}" of key "{key}" of x32 registry'
         # The first Enable of a new capture replaces the saved copy only when the
-        # current settings differ from factory defaults (design decision of
-        # 12-22-2026), so the guard also tests Capture_ID.
+        # current settings differ from factory defaults,
+        # so the guard also tests Capture_ID.
         guard = lines[index - 1]
         assert guard.startswith(
             f'if {{(not exists values of settings "{name}" of client) OR '
@@ -741,8 +740,8 @@ def _untyped(name: str) -> str:
 
 @pytest.mark.parametrize("task", TYPED, ids=lambda p: p.stem[-60:])
 def test_type_checks_run_before_any_stop_or_registry_change(task):
-    """Design decision of 12-22-2026: "Unsupported types are detected before changing
-    that service's settings or stopping it." Each check logs, exits with its
+    """Unsupported types are detected before changing
+    that service's settings or stopping it. Each check logs, exits with its
     code and fails the action."""
     lines = _lines(task)
     blocks = list(_restore_blocks(lines))

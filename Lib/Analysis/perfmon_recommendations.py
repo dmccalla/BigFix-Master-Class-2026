@@ -3,7 +3,7 @@
 
 """Recommended actions tied to the measured results of one PerfMon capture."""
 
-# Approved wording, 12-17-2026 (sweep batch 5). Each string is one action and
+# Each string is one action and
 # prints as its own paragraph. The limits behind these actions are NFR items
 # PRF-INF-01 to 07 and 09. The actions are our own guidance. The NFR sets the
 # limits and does not say how to fix a breach.
@@ -62,14 +62,14 @@ _AREA_ACTIONS = {
 }
 
 # The 2 vCPU headroom is NFR PRF-INF-11: "an allocation with 2 vCPU headroom
-# over peak". Duncan asked for it on 12-17-2026.
+# over peak".
 _LOW_VM_CPU_ACTIONS = (
     "Ask the virtualization team to check peak use on each vCPU and whether the VM "
     "waits for CPU during busy periods.",
     "If every vCPU consistently has spare capacity, test fewer vCPUs. Keep 2 vCPUs "
     "of headroom over peak and stay within BigFix sizing guidance.",
 )
-# Approved wording, 12-17-2026. An area is Advisory when only its busiest hour
+# An area is Advisory when only its busiest hour
 # is over the limit. That is often a planned job, so the first action asks
 # what ran. The area's own actions follow.
 _BUSIEST_HOUR_ACTION = (
@@ -103,7 +103,7 @@ _MISSING_MEMORY_CONTEXT = (
     "Confirm the physical RAM. Include Memory Commit Limit and Paging File % Usage Peak."
 )
 # The capture holds the page file counters and only the RAM figure is missing
-# or does not fit. A new capture would not help (approved 12-17-2026).
+# or does not fit. A new capture would not help.
 _MEMORY_RAM_ACTION = (
     "Confirm the physical RAM of this server. Page file use can then be checked "
     "from this capture. No new capture is needed."

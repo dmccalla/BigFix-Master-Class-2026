@@ -194,7 +194,7 @@ hcSync();</script><script>document.getElementById('hcTog').onkeydown=function(e)
 //* ====================================================================================================>
 
 // driveLetter is the drive that holds the BigFix Client, or C: when BESClient.exe is not found.
-// To keep the results on another drive, set it here and in every other task (Health Check rule of 12-23-2026).
+// To keep the results on another drive, set it here and in every other task.
 parameter "driveLetter" = "{if (exists regapp "BESClient.exe") then (name of drive of regapp "BESClient.exe") else "C:"}"
 parameter "checkType" = "Platform"
 parameter "rootFolder" = "{parameter "driveLetter" & "\BigFix_Master_Class\" & parameter "checkType"}"

@@ -147,7 +147,7 @@ def test_inline_api_steps_fit_windows_command_lines() -> None:
 def test_no_task_logs_every_action_line(path: Path) -> None:
     """action log all writes each substituted line to the Client log.
 
-    That includes the API password. Decision of 12-21-2026: use it only while
+    That includes the API password. Use it only while
     troubleshooting and remove it before the task ships.
     """
     for line in _lines(path):

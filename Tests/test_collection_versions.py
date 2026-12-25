@@ -22,7 +22,7 @@ def test_collection_titles_and_filenames_use_version_2_5(path):
     item = ET.parse(path).getroot()[0]
     title = item.findtext("Title")
     assert title and title.endswith(" (2.5)"), title
-    # Naming decision of 12-22-2026: the restore fixlet is titled "Restore Custom ... Logging
+    # The restore fixlet is titled "Restore Custom ... Logging
     # Settings" and the POST fixlet "POST HEALTH CHECK ONLY - Reset ... Logging to
     # Factory Defaults", both without the WARNING prefix. Their file names stay as
     # they were for now.

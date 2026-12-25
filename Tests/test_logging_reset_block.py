@@ -6,8 +6,8 @@
 
 """The scheduled reset, Day 4 and the POST HEALTH CHECK ONLY task share one reset block.
 
-The design decision of 12-22-2026: "Share the reset logic across all three
-reset methods." Each logging service carries the block between
+All three reset methods share the same logic.
+Each logging service carries the block between
 "// HC-RESET BEGIN <key>" and "// HC-RESET END <key>". The copies sit in different
 layers: the POST task and Day 4 hold it as plain action script, the Enable tasks
 and Day 2 and Day 3 hold it inside the action they generate. This test removes the

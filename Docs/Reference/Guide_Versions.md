@@ -30,7 +30,7 @@ The BigFix Capacity Planning guide applies to the Platform Health Check.
 
 ### How PerfMon Judges A Counter
 
-Ruling 12-17-2026. This replaces the capture average rule of 07-02-2026.
+This replaces the previous capture average rule.
 Each averaged counter is read two ways: its average across the capture and
 its average in its busiest hour.
 

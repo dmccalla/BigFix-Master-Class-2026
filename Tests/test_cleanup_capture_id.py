@@ -54,7 +54,7 @@ def _lines(path: Path) -> list[str]:
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda p: p.stem[-60:])
 def test_each_enable_writes_its_own_capture_id(task):
-    """Since the design approval of 12-22-2026 each Enable writes its ID before
+    """Each Enable writes its ID before
     it changes a setting, with or without a scheduled reset. The ID marks an
     open capture."""
     lines = _lines(task)
@@ -116,7 +116,7 @@ def test_filldb_warning_fixlet_uses_the_drive_the_enable_task_writes_to():
         and p.name.startswith("WARNING")
     )
     enable = next(p for p in TASKS if " -- Enable FillDB Performance Logging" in p.name)
-    # Both default to the drive that holds the BigFix Client (decision of 12-23-2026).
+    # Both default to the drive that holds the BigFix Client.
     for path in (task, enable):
         assert CLIENT_DRIVE in path.read_text(encoding="utf-8-sig"), path.name
 

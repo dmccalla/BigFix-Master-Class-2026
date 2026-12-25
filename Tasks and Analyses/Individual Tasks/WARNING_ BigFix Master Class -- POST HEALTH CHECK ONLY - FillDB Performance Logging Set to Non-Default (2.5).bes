@@ -172,7 +172,7 @@ action parameter query "restart" with description "Resetting FillDB performance 
 // holds its saved settings and that release's WARNING task would still treat the logging as on
 // (exit code 117). Those releases saved under names this task does not read. The check cannot
 // see an earlier Disable action that is still open, so the upgrade steps still apply. Earlier
-// saved records are left in place (Health Check rule of 12-22-2026).
+// saved records are left in place.
 if {(exists values of settings "__FillDB_Perf_Logs_Backup_Value" of client) AND (exists values of settings "__FillDB_Perf_Logs_Expiration" of client) AND (not exists values of settings "__FillDB_Perf_Logs_Capture_ID" of client) AND (exists value "EnablePerformanceLogging" whose (it as string = "1") of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of x32 registry)}
 	waithidden powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'MasterClassWorkbench\ServiceTransitions.log'; $m = [DateTime]::UtcNow.ToString('o') + ' [FillDB performance logging saved settings check] FAILED with exit code 117. Settings saved by an earlier version of the collection tasks are still on this computer: {(concatenation " " of (((if exists values of settings "__FillDB_Perf_Logs_Backup_Value" of client then "__FillDB_Perf_Logs_Backup_Value" else ""); (if exists values of settings "__FillDB_Perf_Logs_Expiration" of client then "__FillDB_Perf_Logs_Expiration" else "")) whose (it != "")))}. No logging settings were changed for this service by this attempt.'; Write-Output $m; [void](New-Item -ItemType Directory -Force -Path (Split-Path $p)); Add-Content -LiteralPath $p -Value $m -ErrorAction SilentlyContinue; exit 117"
 	continue if {exit code of action = 0}
@@ -186,8 +186,8 @@ if {(parameter "res") is "y"}
 //*
 //*     Reset FillDB performance logging to factory defaults.
 //*
-// The scheduled reset and the POST HEALTH CHECK ONLY task run this same block (Health Check
-// rule of 12-22-2026). It never changes the saved customer settings. Only Restore Custom writes
+// The scheduled reset and the POST HEALTH CHECK ONLY task run this same block.
+// It never changes the saved customer settings. Only Restore Custom writes
 // them back.
 // The factory values are written and FillDB restarts only when a managed value differs from its
 // factory value or type, or when an earlier reset wrote the values but could not confirm its
@@ -228,8 +228,8 @@ setting delete "__FillDB_Perf_Logs_Capture_ID" on "{now}" for client
 // HC-RESET END filldbperf
 
 else
-	// Only Y or y confirms. Any other answer stops here with -1 (Health Check rule of 12-24-2026).
-	// A bare exit -1 reports the action as Fixed. A process that returns -1 and a failed continue if report Failed with -1 (lab, 12-24-2026).
+	// Only Y or y confirms. Any other answer stops here with -1.
+	// A bare exit -1 reports the action as Fixed. A process that returns -1 and a failed continue if report Failed with -1.
 	waithidden cmd.exe /C exit -1
 	continue if {exit code of action = 0}
 endif

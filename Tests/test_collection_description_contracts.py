@@ -169,13 +169,11 @@ def expected_call(key, **overrides):
     return [101, 202, "Action1", public, secure]
 
 
-@pytest.mark.parametrize("generate_logs", [False, True])
-def test_agent_launch_uses_secure_username_and_password(page, generate_logs):
+def test_agent_launch_uses_secure_username_and_password(page):
     load(page, "agent")
-    page.locator("#generateLogFiles").set_checked(generate_logs)
-    assert invoke(page) == [
-        expected_call("agent", generateLogFiles="1" if generate_logs else "0")
-    ]
+    assert page.locator("#generateLogFiles").count() == 0
+    assert invoke(page) == [expected_call("agent")]
+    assert page.evaluate("dialogs") == []
 
 
 def test_filldb_automatic_launch_parameters(page):
@@ -273,7 +271,9 @@ def test_agent_warns_if_its_own_analysis_is_unavailable_while_others_are_active(
     assert invoke(page) == [expected_call("agent")]
     dialogs = page.evaluate("dialogs")
     assert len(dialogs) == 1
-    assert "could not confirm" in dialogs[0]
+    assert dialogs[0] == (
+        f"Check that {ANALYSIS_TITLE} is active under this exact name and has returned results."
+    )
 
 
 @pytest.mark.parametrize("duplicate_active", [False, True])
@@ -291,5 +291,8 @@ def test_agent_warns_once_for_duplicate_copies_of_its_own_analysis(
     assert invoke(page) == [expected_call("agent")]
     dialogs = page.evaluate("dialogs")
     assert len(dialogs) == 1
-    assert "More than one copy" in dialogs[0]
-    assert ANALYSIS_TITLE in dialogs[0]
+    assert dialogs[0] == (
+        "More than one copy of Client Performance Counters - Basic was found. "
+        "The task uses the active copy with the highest analysis ID. Check that it has results."
+    )
+    assert f'name of it = "{ANALYSIS_TITLE}"' in description("agent")

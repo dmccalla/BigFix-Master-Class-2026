@@ -89,6 +89,7 @@ from Lib.Core.performance_diagnostics import (
     PerformanceRecorder,
     process_resource_metrics,
 )
+from Lib.Core.relog_window import parse_relog_window
 from Lib.Core.subprocess_window import hidden_subprocess_kwargs
 
 _SUBPROCESS_KWARGS = hidden_subprocess_kwargs()
@@ -1091,7 +1092,7 @@ def relog_query_lines(blg_path: Path, timeout: int = 600) -> list[str]:
     per 250 MB), so callers that need both must not run it twice.
     """
     result = subprocess.run(
-        ["relog.exe", str(blg_path), "-q"],
+        ["relog.exe", str(blg_path), "-q", "-y"],
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -1143,7 +1144,11 @@ def detect_perfmon_window(query_lines: list[str]) -> tuple[str, str]:
             begin = stripped.split(":", 1)[1].strip()
         elif stripped.lower().startswith("end:"):
             end = stripped.split(":", 1)[1].strip()
-    return begin, end
+    start, stop = parse_relog_window(begin, end)
+    return (
+        start.strftime("%m-%d-%Y %H:%M:%S") if start else "",
+        stop.strftime("%m-%d-%Y %H:%M:%S") if stop else "",
+    )
 
 
 def perfmon_pre_collect(inputs: dict) -> dict:

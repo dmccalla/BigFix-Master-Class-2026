@@ -1082,11 +1082,22 @@ def main() -> int:
         collection_start, collection_end = capture_window(
             rows, collection_start, collection_end
         )
-        metadata = build_capture_metadata(
-            collection_start,
-            collection_end,
-            find_stat_text(rows, "FillDB duration (hh:mm:ss)"),
-        )
+        duration = find_stat_text(rows, "FillDB duration (hh:mm:ss)")
+        if not (collection_start and collection_end and duration):
+            # A CSV produced without --stats omits the capture window.
+            log_start, log_end = filldb_perf_log.detect_window_from_logs(input_path)
+            if not collection_start and log_start is not None:
+                collection_start = log_start.strftime("%m-%d-%Y %H:%M:%S")
+            if not collection_end and log_end is not None:
+                collection_end = log_end.strftime("%m-%d-%Y %H:%M:%S")
+            if (
+                not duration
+                and log_start is not None
+                and log_end is not None
+                and log_end >= log_start
+            ):
+                duration = str(log_end - log_start)
+        metadata = build_capture_metadata(collection_start, collection_end, duration)
         generate_filldb_chart(rows, chart_path, metadata)
         write_word_output(
             rows,

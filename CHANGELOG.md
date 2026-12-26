@@ -14,6 +14,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
   content. Forms use the shared layout, show task-specific release notes
   and collect XML without prompting for optional readable logs.
 
+- Small FillDB captures can still produce a report when the analyzer cannot
+  calculate its run statistics. Missing capture times come from the raw logs.
+  Empty logs and logs with no measured activity are rejected.
+
 - Removed dated review references and personal attributions from technical comments.
 
 - Restored the FillDB performance logging overhead and duration guidance.

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from datetime import datetime
 from pathlib import Path
 from zipfile import ZipFile
@@ -425,6 +426,130 @@ def test_detect_window_from_logs_spans_full_capture(tmp_path):
 # ---------------------------------------------------------------------------
 # ensure_analysis_csv (exe stubbed)
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("detail", "retry"),
+    [
+        ("in MXformat_stats\nZeroDivisionError: float division by zero", True),
+        ("in read_log\nZeroDivisionError: float division by zero", False),
+    ],
+)
+def test_run_analyzer_retries_only_the_statistics_crash(
+    tmp_path, monkeypatch, detail, retry
+):
+    commands = []
+    csv = (
+        "FillDB Object,Count,Time (ms),Rate/s,Health Check\n"
+        "Fixlet results:,1,0,0,----: Not enough data.\n"
+    )
+
+    def run(args, **kwargs):
+        commands.append(args)
+        assert kwargs["stdin"] is subprocess.DEVNULL
+        if len(commands) == 1:
+            assert args[-2:] == ["--stats", "--healthcheck"]
+        if "--stats" in args:
+            return subprocess.CompletedProcess(args, 1, "", detail)
+        return subprocess.CompletedProcess(args, 0, csv, "")
+
+    monkeypatch.setattr(fpl.subprocess, "run", run)
+    log_path = tmp_path / "FillDBPerf.log"
+    executable = tmp_path / "MXFillDBPerf.exe"
+    messages = []
+    if retry:
+        assert fpl.run_analyzer(log_path, executable, log=messages.append) == csv
+        assert len(commands) == 2
+        assert commands[1] == [arg for arg in commands[0] if arg != "--stats"]
+        assert "--healthcheck" in commands[1]
+        assert "Retrying without --stats" in messages[0]
+    else:
+        with pytest.raises(RuntimeError, match="ZeroDivisionError"):
+            fpl.run_analyzer(log_path, executable)
+        assert len(commands) == 1
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_analyzer_rejects_empty_measurements_even_with_line_statistics(
+    tmp_path, monkeypatch, retry
+):
+    def run(args, **kwargs):
+        if retry and "--stats" in args:
+            return subprocess.CompletedProcess(
+                args,
+                1,
+                "",
+                "in MXformat_stats\nZeroDivisionError: float division by zero",
+            )
+        csv = (
+            "FillDB Object,Count,Time (ms),Rate/s,Health Check\n"
+            "Fixlet results:,0,0,0,----: Not enough data.\n"
+            "Statistic,Value\nLines processed:,155\n"
+        )
+        return subprocess.CompletedProcess(args, 0, csv, "")
+
+    monkeypatch.setattr(fpl.subprocess, "run", run)
+    source = tmp_path / "FillDBPerf.log"
+    source.write_text("unrelated data\n", encoding="utf-8")
+    output = tmp_path / "analysis.csv"
+    with pytest.raises(ValueError, match="No measured FillDB activity"):
+        fpl.ensure_analysis_csv(source, dest_csv=output, exe=tmp_path / "fake.exe")
+    assert not output.exists()
+
+
+def test_failed_retry_never_uses_partial_stdout(tmp_path, monkeypatch):
+    def run(args, **kwargs):
+        detail = (
+            "in MXformat_stats\nZeroDivisionError: float division by zero"
+            if "--stats" in args
+            else "input failed"
+        )
+        return subprocess.CompletedProcess(args, 1, "partial results", detail)
+
+    monkeypatch.setattr(fpl.subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="input failed"):
+        fpl.run_analyzer(tmp_path / "FillDBPerf.log", tmp_path / "fake.exe")
+
+
+def test_missing_statistics_use_original_rollover_timestamps(tmp_path, monkeypatch):
+    source = _write_log(
+        tmp_path / "FillDBPerf.log",
+        "Mon, 17 Nov 2025 11:40:00 -0500",
+        "Mon, 17 Nov 2025 11:42:10 -0500",
+    )
+    _write_log(
+        tmp_path / "FillDBPerf.log_0",
+        "Mon, 17 Nov 2025 11:35:02 -0500",
+        "Mon, 17 Nov 2025 11:40:00 -0500",
+    )
+    csv = (
+        "FillDB Object,Count,Time (ms),Rate/s,Health Check\n"
+        "Fixlet results:,6,2,3000,----: Not enough data.\n"
+    )
+    monkeypatch.setattr(
+        filldb_report.filldb_perf_log, "run_analyzer", lambda *a, **kw: csv
+    )
+    monkeypatch.setattr(filldb_report, "generate_filldb_chart", lambda *args: None)
+    captured = {}
+    monkeypatch.setattr(
+        filldb_report,
+        "write_word_output",
+        lambda *a, **kw: captured.update(kw["metadata"]),
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "get_filldb_performance.py",
+            "--input",
+            str(source),
+            "--word-output",
+            str(tmp_path / "run.docx"),
+        ],
+    )
+    assert filldb_report.main() == 0
+    assert captured["start"] == "11-17-2025 11:35:02"
+    assert captured["end"] == "11-17-2025 11:42:10"
+    assert captured["duration"] == "0:07:08"
 
 
 def test_ensure_analysis_csv_passes_through_existing_csv(tmp_path):

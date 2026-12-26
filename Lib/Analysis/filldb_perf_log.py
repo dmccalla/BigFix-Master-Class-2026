@@ -34,6 +34,7 @@ naming scheme and against non-default log names.
 
 from __future__ import annotations
 
+import csv
 import os
 import re
 import shutil
@@ -321,10 +322,39 @@ def combine_logs(files: list[Path], dest_path: Path) -> Path:
     return dest_path
 
 
+def _has_measured_activity(output: str) -> bool:
+    # The executable can return a successful, all-zero table even for an
+    # unrelated file. Summary counts and health ratings are not activity.
+    rows = csv.reader(output.splitlines())
+    if next(rows, []) != [
+        ANALYZER_CSV_FIRST_FIELD,
+        "Count",
+        "Time (ms)",
+        "Rate/s",
+        "Health Check",
+    ]:
+        return False
+    for row in rows:
+        if not row:
+            continue
+        if row[0].strip() == "Statistic":
+            break
+        if (
+            len(row) == 5
+            and row[0].strip()
+            and row[1].strip().isdecimal()
+            and int(row[1]) > 0
+        ):
+            return True
+    return False
+
+
 def run_analyzer(
     log_path: Path,
     exe: Path | None = None,
     timeout: int = DEFAULT_ANALYZER_TIMEOUT,
+    *,
+    log=None,
 ) -> str:
     """Run ``MXFillDBPerf.exe`` on *log_path* and return the CSV text (stdout)."""
     exe = exe or analyzer_exe_path()
@@ -334,23 +364,31 @@ def run_analyzer(
             "It is required to analyze raw FillDB performance logs. On non-Windows "
             "systems, run the analyzer beforehand and provide the resulting CSV."
         )
-    try:
-        result = subprocess.run(
-            [
-                str(exe),
-                "--input",
-                str(log_path),
-                "--format",
-                "csv",
-                "--stats",
-                "--healthcheck",
-            ],
+    command = [str(exe), "--input", str(log_path), "--format", "csv"]
+
+    def run(args: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            args,
             capture_output=True,
             text=True,
             timeout=timeout,
             stdin=subprocess.DEVNULL,
             **_SUBPROCESS_KWARGS,
         )
+
+    try:
+        result = run([*command, "--stats", "--healthcheck"])
+        detail = result.stderr or result.stdout or ""
+        if (
+            result.returncode
+            and "MXformat_stats" in detail
+            and "ZeroDivisionError: float division by zero" in detail
+        ):
+            _log(
+                log,
+                "MXFillDBPerf.exe could not calculate summary statistics. Retrying without --stats.",
+            )
+            result = run([*command, "--healthcheck"])
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(
             f"{ANALYZER_EXE_NAME} timed out after {timeout}s analyzing {log_path}."
@@ -362,6 +400,11 @@ def run_analyzer(
         )
     if not result.stdout.strip():
         raise RuntimeError(f"{ANALYZER_EXE_NAME} produced no output for {log_path}.")
+    if not _has_measured_activity(result.stdout):
+        raise ValueError(
+            "No measured FillDB activity was found. Select a FillDB performance "
+            "log containing processed results or collect a longer capture."
+        )
     return result.stdout
 
 
@@ -419,7 +462,7 @@ def ensure_analysis_csv(
             combine_logs(ordered, combined)
             source = combined
         _log(log, "Running MXFillDBPerf.exe...")
-        csv_text = run_analyzer(source, exe=exe, timeout=timeout)
+        csv_text = run_analyzer(source, exe=exe, timeout=timeout, log=log)
     finally:
         if combined is not None and combined.exists():
             try:

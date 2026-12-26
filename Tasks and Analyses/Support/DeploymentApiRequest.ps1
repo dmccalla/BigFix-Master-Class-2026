@@ -7,7 +7,7 @@
 #
 # BigFix ActionScript can start a program and read its exit code. It cannot
 # read an HTTP status, check that an XML answer is complete, time a request, or
-# remember anything between the 185 separate requests this task makes. Without
+# remember anything between the 189 separate requests this task makes. Without
 # those four things the task cannot tell a failed request from an empty answer.
 # It would keep sending requests to a server that is refusing the login or is
 # down, and the capture could look complete when it is not.
@@ -18,7 +18,7 @@
 # - It never receives the user name or password. The task logs in with iem login.
 # - It does not download, install or run any other code.
 # - It does not change the queries. The task passes each relevance query in
-#   unchanged and a test locks all 183 of them by hash.
+#   unchanged and a test locks all 187 of them by hash.
 # - It does not change system settings. It writes only the capture file, the
 #   diagnostics files next to -StateFile, and one temporary response file that
 #   it deletes.
@@ -152,7 +152,7 @@ function Convert-EvaluationMs($value) {
 # (computed at run time) and a fixed SHA-256 of the query list (stored in this script and checked by a test).
 function New-RunContext {
     # Requests in each section. General is 30 here. The 2 Admin Tool resource requests (DI-027 and DI-028) are added below.
-    $counts = [ordered]@{ General = 30; Root = 8; Relays = 25; RelayAffiliation = 3; Clients = 21; ClientSettings = 18; Operators = 19; Content = 28; Properties = 12; Actions = 19 }
+    $counts = [ordered]@{ General = 30; Root = 8; Relays = 25; RelayAffiliation = 3; Clients = 21; ClientSettings = 22; Operators = 19; Content = 28; Properties = 12; Actions = 19 }
     $selected = @()
     foreach ($item in $SelectedSections.Split(';')) {
         $pair = $item.Split('=')
@@ -178,7 +178,7 @@ function New-RunContext {
         SelectedSections = $selected; SelectionProvided = ($SelectedSections -ne '')
         PlannedRequests = $planned; PauseSeconds = $PauseSeconds; DataLogs = $DataLogs
         HelperSha256 = $helperHash
-        QueryContractSha256 = '139ac8f7a98458b559eee2f2cf8d77dc265c5a26eac5591da1e3188fb6803b50'
+        QueryContractSha256 = 'fb65fd362abf4ab5ddef07e0723e3306d6a383102bc75e13c17291c4342b207f'
         QueryEngine = 'Root API automatic selection; engine identity/version not observed'
         RequestWallTimeMs = 0; PausesScheduled = 0; ServerEvaluationMs = 0
         ParsedEvaluationCount = 0; UnparsedEvaluationCount = 0

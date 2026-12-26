@@ -5,6 +5,15 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Collect Deployment Information now uses the same 189 requests as Health
+  Check. The four additional Client Settings queries identify computers for
+  relay diagnostics, authentication, reporting interval and download cache
+  checks. The diagnostics password value is never returned.
+
+- Updated the Console descriptions for all collection and configuration
+  content. Forms use the shared layout, show task-specific release notes
+  and collect XML without prompting for optional readable logs.
+
 - Removed dated review references and personal attributions from technical comments.
 
 - Restored the FillDB performance logging overhead and duration guidance.

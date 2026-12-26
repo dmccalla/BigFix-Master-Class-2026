@@ -505,7 +505,8 @@ def test_server_evaluation_units_are_explicit(
 
 @pytest.mark.parametrize("logs", ("0", "1"))
 @pytest.mark.parametrize(
-    "selected,expected", [("General=true", 32), ("General=false;Root=true", 8)]
+    "selected,expected",
+    [("General=true", 32), ("General=false;Root=true", 8), ("ClientSettings=true", 22)],
 )
 def test_admin_plan_depends_on_general_selection_only(
     context_collector, logs, selected, expected
@@ -516,7 +517,7 @@ def test_admin_plan_depends_on_general_selection_only(
     assert run["DataLogs"] == logs
 
 
-@pytest.mark.parametrize("logs,expected", [("0", 185), ("1", 185)])
+@pytest.mark.parametrize("logs,expected", [("0", 189), ("1", 189)])
 def test_complete_plan_includes_only_selected_admin_requests(
     context_collector, logs, expected
 ):

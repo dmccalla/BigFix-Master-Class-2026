@@ -98,4 +98,7 @@ def test_each_request_helper_checks_its_result_before_another_command() -> None:
                 ], (path.name, i + 1)
                 checked[path.name] += 1
 
-    assert checked == MIGRATED_CALLS
+    # DI-186 through DI-189 were added after the original exit migration.
+    expected = MIGRATED_CALLS.copy()
+    expected["BigFix Master Class -- Collect Deployment Information (2.5).bes"] += 4
+    assert checked == expected

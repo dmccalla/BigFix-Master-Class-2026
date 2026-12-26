@@ -17,8 +17,8 @@ combined task.
   Include the schema-required Evaluation element, with Time explicitly marked
   `Not applicable: local capture` and Plurality `Singular`. Do not invent a server
   evaluation duration for locally generated data.
-- Preserve all 183 real Session Relevance expressions. With all sections selected,
-  pacing alone adds about 15 minutes at the default, plus request execution time.
+- Preserve all 187 real Session Relevance expressions. With all sections selected,
+  pacing alone adds about 16 minutes at the default, plus request execution time.
   The two admin requests run whenever the General section is collected, even when readable logs are off.
 - Keep the 13 existing client relevance expressions: Actionsite Size and the 12 root
   server values. Append these answers to the appropriate XML before optional log
@@ -32,7 +32,22 @@ combined task.
   Keep XML and locally collected answers even if a later request fails. Back up the
   preceding collection using the existing backup flow before a new collection starts.
 
-## Current contract identity, 2026-10-25
+## Current request counts
+
+With every section selected, the task makes 187 Session Relevance queries and
+two administrative requests. Client Settings accounts for 22 of the 189 requests.
+The 131 local XML fragments do not consume API requests.
+
+DI-186 through DI-189 use the same queries and capture order as Health Check.
+They identify computers with relay diagnostics enabled, relay authentication
+disabled, long Client reporting intervals or low or default download cache limits.
+DI-186 reports whether a diagnostics password is set. It never returns the password.
+The results go to Client_Settings_Info alongside the existing counts.
+
+The SHA-256 of the ordered queries and capture destinations is
+`fb65fd362abf4ab5ddef07e0723e3306d6a383102bc75e13c17291c4342b207f`. The helper records this value in the diagnostics summary.
+
+## Earlier contract, 2026-10-25
 
 The later retrieved-property addition brings the shipped contract to 178 real
 Session Relevance requests, 117 locally generated constant fragments and 13

@@ -39,11 +39,11 @@ def test_real_api_queries_are_unchanged_and_literals_do_not_reach_server():
         ).groups()
         for line in commands
     ]
-    assert len(entries) == 183
+    assert len(entries) == 187
     digest = hashlib.sha256(
         json.dumps(entries, separators=(",", ":")).encode()
     ).hexdigest()
-    assert digest == "139ac8f7a98458b559eee2f2cf8d77dc265c5a26eac5591da1e3188fb6803b50"
+    assert digest == "fb65fd362abf4ab5ddef07e0723e3306d6a383102bc75e13c17291c4342b207f"
     # The helper's diagnostics name the query contract the task ships with.
     helper = ROOT / "Tasks and Analyses/Support/DeploymentApiRequest.ps1"
     assert f"QueryContractSha256 = '{digest}'" in helper.read_text(encoding="utf-8")
@@ -64,7 +64,7 @@ def test_each_real_api_request_retains_its_pause_and_local_text_has_none():
         for i, line in enumerate(lines)
         if line.startswith("waithidden ") and "ping -n" in line
     ]
-    assert len(requests) == 185
+    assert len(requests) == 189
     assert pauses == [i + 2 for i in requests]
 
 
@@ -138,7 +138,7 @@ def test_fatal_helper_codes_are_checked_before_pacing_can_overwrite_them():
         if line.startswith("waithidden powershell.exe ")
         and '-File "{parameter "diRequestHelper"}"' in line
     ]
-    assert len(helpers) == 188  # init, login, 185 requests, finish
+    assert len(helpers) == 192  # init, login, 189 requests, finish
     assert all(lines[i + 1] == "continue if {exit code of action = 0}" for i in helpers)
     assert ET.parse(TASK).find(".//SuccessCriteria").get("Option") == "RunToCompletion"
     assert lines[-1] == "exit 0" or lines[-2] == "exit 0"

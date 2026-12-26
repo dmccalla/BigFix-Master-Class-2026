@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- PerfMon setup now stop and report the Windows error
+  if creating or starting the BFPerf counter set fails.
 - Detect the PerfMon capture window when Windows displays dates in
   day-month-year order. Use one date order for both timestamps.
 - Collect Deployment Information now uses the same 189 requests as Health

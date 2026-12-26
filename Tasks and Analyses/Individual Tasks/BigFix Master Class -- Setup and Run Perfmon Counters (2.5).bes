@@ -257,12 +257,16 @@ delete bfPerfMonSetup.bat
 createfile until _END_
 logman stop BFPerf  > "{parameter "perfmonScriptsFolder" & "\perfmonSetup.log"}"
 logman delete BFPerf >> "{parameter "perfmonScriptsFolder" & "\perfmonSetup.log"}"
-logman create counter BFPerf -f bincirc -v mmddhhmm -ow -c "\LogicalDisk(*)\*" "\Memory\*" "\Network Interface(*)\*" "\Paging File(*)\*" "\PhysicalDisk(*)\*" "\Processor(*)\*" "\Process(*)\*" "\Redirector\*" "\Server\*" "\System\*" "\Thread(*)\*" "\SQLServer:Databases(*)\*" "\SQLServer:Locks(*)\*" "\SQLServer:Transactions(*)\*" "\SQLServer:Wait Statistics(*)\*" -o "{(parameter "perfmonLogsFolder") & "\Perfmon_" & computer name}" -si 60 -sc 1440 >> "{parameter "perfmonScriptsFolder" & "\perfmonSetup.log"}"
-logman start BFPerf > "{parameter "perfmonScriptsFolder" & "\perfmonRun.log"}"
+@rem A missing BFPerf set can make cleanup fail. Preserve create and start failures before later commands replace them.
+logman create counter BFPerf -f bincirc -v mmddhhmm -ow -c "\LogicalDisk(*)\*" "\Memory\*" "\Network Interface(*)\*" "\Paging File(*)\*" "\PhysicalDisk(*)\*" "\Processor(*)\*" "\Process(*)\*" "\Redirector\*" "\Server\*" "\System\*" "\Thread(*)\*" "\SQLServer:Databases(*)\*" "\SQLServer:Locks(*)\*" "\SQLServer:Transactions(*)\*" "\SQLServer:Wait Statistics(*)\*" -o "{(parameter "perfmonLogsFolder") & "\Perfmon_" & computer name}" -si 60 -sc 1440 >> "{parameter "perfmonScriptsFolder" & "\perfmonSetup.log"}" 2>&1
+if not "%errorlevel%"=="0" exit /b %errorlevel%
+logman start BFPerf > "{parameter "perfmonScriptsFolder" & "\perfmonRun.log"}" 2>&1
+exit /b %errorlevel%
 _END_
 
 move __createfile "{parameter "perfmonScriptsFolder" & "\perfmonSetup.bat"}"
-waithidden cmd.exe /C "{parameter "perfmonScriptsFolder" & "\perfmonSetup.bat"}"
+waithidden cmd.exe /D /C "{parameter "perfmonScriptsFolder" & "\perfmonSetup.bat"}"
+continue if {exit code of action = 0}
 
 //*
 //*		Write out a readme file 

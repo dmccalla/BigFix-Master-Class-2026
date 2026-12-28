@@ -24,7 +24,7 @@ BigFix webui directory: Not collected
 BigFix plugin portal directory: Not collected
 BigFix web reports directory: Not collected
 BigFix explorer directory: Not collected
-BigFix server automation directory: Not collected
+BigFix server automation directory: C:\Program Files (x86)\BigFix Enterprise\BES Client\Applications\PlanEngine
 BigFix mcp server directory: Not collected
 Drive C total (MB): 102069
 Drive C free (MB): 62894

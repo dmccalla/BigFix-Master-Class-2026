@@ -22,9 +22,9 @@ BigFix server directory: Not collected
 BigFix storage path: C:\Program Files (x86)\BigFix Enterprise\BES Server\
 BigFix webui directory: Not collected
 BigFix plugin portal directory: Not collected
-BigFix web reports directory: Not collected
-BigFix explorer directory: Not collected
+BigFix web reports directory: C:\Program Files (x86)\BigFix Enterprise\BES Server\
+BigFix explorer directory: C:\Program Files (x86)\BigFix Enterprise\BES Explorer
 BigFix server automation directory: Not collected
-BigFix mcp server directory: Not collected
+BigFix mcp server directory: C:\Program Files (x86)\BigFix Enterprise\BES MCP Server
 Drive C total (MB): 60543
 Drive C free (MB): 27786

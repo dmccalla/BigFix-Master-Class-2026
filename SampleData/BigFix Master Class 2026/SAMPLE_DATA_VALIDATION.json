@@ -714,15 +714,15 @@
     },
     {
       "path": "Server_Capacity/Server_Capacity_ServerAutomation_BFRELAY001_06-14-2026_1852.log",
-      "bytes_for_hash": 1042,
+      "bytes_for_hash": 1104,
       "hash_mode": "utf8_lf",
-      "sha256": "3acf24614a9633900fa57244fc8ea3a497947de38ed995a76e7269e3237a9bc0"
+      "sha256": "8a615af7c052503459e2b027412e7451ee241ff67cc5659d8c5c0b8ae804ab55"
     },
     {
       "path": "Server_Capacity/Server_Capacity_WebReports_BFWEBRPT02_06-14-2026_1553.log",
-      "bytes_for_hash": 1007,
+      "bytes_for_hash": 1128,
       "hash_mode": "utf8_lf",
-      "sha256": "0ff2d643450333a96b3405a5b8c68c9ec3abdbe9a25e95aadad323d22a829fd7"
+      "sha256": "721f00121b2dd91b0492c89e33c4c83a379c9241111ccb0da4becf827d0d0c66"
     },
     {
       "path": "Server_Capacity/Server_Capacity_WebUI_BFWEBUI_06-14-2026_1852.log",

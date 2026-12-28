@@ -11,6 +11,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
   `Client_Loop\Deployment_Information`. It backs up the earlier run and
   replaces it. The Workbench reads that copy for the module. The two
   separate tasks still work.
+- Name Collect Data for Client Performance Analysis in the User Guide as
+  the one task for the module. The two separate tasks stay as the other
+  way to collect. The Lab Guide notes the new task. Its exercise still
+  uses the two separate tasks.
 - Hold every collection task to the shared root and Results folders with a
   test. A Health Check task was found writing to a folder of its own, where
   the application did not look. No task here had the fault.

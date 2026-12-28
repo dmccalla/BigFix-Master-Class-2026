@@ -7,6 +7,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 - Report the Root Server BufferDir size in KB in Collect Deployment
   Information. "Buffer Dir Size" repeated the file count.
+- The request helper in Collect Deployment Information now matches the main
+  Workbench copy. Init accepts an optional request count and query list hash
+  for a task that sends part of the query list. Collect Deployment
+  Information passes neither. Its run record does not change.
 - PerfMon setup now stop and report the Windows error
   if creating or starting the BFPerf counter set fails.
 - Detect the PerfMon capture window when Windows displays dates in

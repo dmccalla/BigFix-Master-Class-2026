@@ -297,6 +297,7 @@ def context_collector(tmp_path, fake_iem):
         logs="0",
         task_type="Standalone",
         other_modules="",
+        init_extra=None,
     ):
         nonlocal sequence
         sequence += 1
@@ -324,6 +325,8 @@ def context_collector(tmp_path, fake_iem):
                     TaskType=task_type,
                     OtherModules=other_modules,
                 )
+                # Extra Init arguments, such as a task's own plan.
+                arguments.update(init_extra or {})
             if response:
                 arguments.update(
                     IemPath=str(fake_iem),
@@ -539,6 +542,61 @@ def test_complete_plan_includes_only_selected_admin_requests(
     call, state, _, _ = context_collector(selected=selected, logs=logs)
     assert call("Finish") == 0
     assert json.loads(state.read_text())["Run"]["PlannedRequests"] == expected
+
+
+def test_task_plan_replaces_the_full_list_values(context_collector):
+    """A task that sends part of the query list passes its own request count
+    and query hash at Init. Both reach the run record and the summary. A run
+    that stops early still shows what it attempted next to what it planned."""
+    contract = "ab" * 32
+    call, state, summary, _ = context_collector(
+        selected="Relays=true",
+        init_extra={"PlannedRequests": 5, "QueryContract": contract},
+    )
+    run = json.loads(state.read_text())["Run"]
+    assert run["PlannedRequests"] == 5
+    assert run["QueryContractSha256"] == contract
+    assert run["SelectedSections"] == ["Relays"]
+    assert "API requests attempted: 0; planned: 5" in summary.read_text()
+
+    assert call("Request", "success", number=37) == 0
+    assert call("Request", "unauthorized", number=39) == 104
+    data = json.loads(state.read_text())
+    assert data["Requests"] == 2
+    assert data["Run"]["PlannedRequests"] == 5
+    assert "API requests attempted: 2; planned: 5" in summary.read_text()
+
+
+def test_malformed_query_contract_fails_initialization(tmp_path):
+    """A contract that is not a SHA-256 stops the task at Init with a
+    non-zero exit code, before any request is sent."""
+    state = tmp_path / "state.json"
+    result = subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(HELPER),
+            "-Mode",
+            "Init",
+            "-StateFile",
+            str(state),
+            "-CsvFile",
+            str(tmp_path / "diagnostics.csv"),
+            "-PlannedRequests",
+            "5",
+            "-QueryContract",
+            "not-a-hash",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode != 0
+    assert not state.exists()
 
 
 def test_combined_request_window_starts_after_initialization(context_collector):

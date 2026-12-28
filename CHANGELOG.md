@@ -5,6 +5,18 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Rewrite the Lab Guide collection exercise for Collect Data for Client
+  Performance Analysis. One section replaces the Deployment Information
+  section and the counter task section. The form picture shows the new
+  task. Version suffixes are out of the task and analysis names in the
+  exercise text.
+- Read one active copy of the Client Performance Counters analysis in both
+  collection tasks, the one with the highest ID. A second copy of the
+  analysis made each property report a duplicate note in place of a value.
+  The duplicate note no longer holds commas, which shifted the columns.
+  The task form already said this. The Health Check tasks already did it.
+- Note in AGENTS.md that the lab Repository Site is on hold. Lab content is
+  put into the lab sites directly until it is configured.
 - Add Collect Data for Client Performance Analysis. One task collects the
   Client Loop data and the deployment data the module reads. It writes to
   `Results\Client_Loop`, with the deployment data in

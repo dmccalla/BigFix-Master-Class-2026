@@ -169,10 +169,14 @@ text. US English. Avoid using a semicolon or colon where a period belongs.
 through the `Performance and Config Analysis` [External Repository Site](https://help.hcl-software.com/bigfix/11.0/platform/Platform/Config/c_repository_site.html).
 Use the Repository Site gather for routine content publication once configured.
 
+**The Repository Site is on hold.** The project owner paused it on 12-28-2026.
+Until it is configured, put changed content into the lab sites directly and
+check each item against the committed file. Do not report the missing
+Repository Site as an open item.
+
 Verify the gathered site version and changed content in the BigFix Console.
 In your report list every `.bes` file you changed and say whether the lab
-copy is current. Leave lab verification open while the server or Repository
-Site is unavailable.
+copy is current. Leave lab verification open while the server is unavailable.
 
 ## Working Alongside Other Agents
 

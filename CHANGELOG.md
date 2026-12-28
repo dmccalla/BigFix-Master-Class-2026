@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Report the Root Server BufferDir size in KB in Collect Deployment
+  Information. "Buffer Dir Size" repeated the file count.
 - PerfMon setup now stop and report the Windows error
   if creating or starting the BFPerf counter set fails.
 - Detect the PerfMon capture window when Windows displays dates in

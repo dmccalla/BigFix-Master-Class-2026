@@ -1435,7 +1435,7 @@ createfile until DI_LOCAL_XML_EOF
 <BESAPI>
 <Query>
 <Result>
-<Answer type="string">{(concatenation "&gt;" of substrings separated by ">" of (concatenation "&lt;" of substrings separated by "<" of (concatenation "&amp;" of substrings separated by "&" of (("Buffer Dir Size: " & (if (exists main gather service) then ((number of files of it + number of files of folders of it) of folder (if (name of operating system starts with "Win") then (value "BufferDir" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of registry as string) else (key ("BufferDir") of section ("Software\BigFix\Enterprise Server\FillDB") of file "besserver.config" of parent folder of folder (value of setting "_BESRelay_HTTPServer_ServerRootPath" of client)))as string) else ("N/A"))) | "Not available"))))}</Answer>
+<Answer type="string">{(concatenation "&gt;" of substrings separated by ">" of (concatenation "&lt;" of substrings separated by "<" of (concatenation "&amp;" of substrings separated by "&" of (("Buffer Dir Size: " & (if (exists main gather service) then (((sum of (sizes of files of it ; sizes of files of folders of it ; 0)) / 1024) of folder (if (name of operating system starts with "Win") then (value "BufferDir" of key "HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB" of registry as string) else (key ("BufferDir") of section ("Software\BigFix\Enterprise Server\FillDB") of file "besserver.config" of parent folder of folder (value of setting "_BESRelay_HTTPServer_ServerRootPath" of client)))as string & " KB") else ("N/A"))) | "Not available"))))}</Answer>
 </Result>
 <Evaluation>
 <Time>Not applicable: local capture</Time>

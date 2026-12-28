@@ -5784,7 +5784,8 @@ def main() -> int:
         if deployment_info_folder is not None and property_intervals is None:
             log.warn(
                 "Property_Info has no 'Active Properties by Evaluation Interval' "
-                "section. Run 'Collect Deployment Information' again to add "
+                "section. Rerun the task that collected the Deployment_Information "
+                "folder to add "
                 "Evaluation Frequency to this report."
             )
         if property_intervals:

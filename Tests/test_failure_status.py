@@ -35,6 +35,8 @@ TASKS = next(
 # Bare exits with a code other than 0, per task file before migration.
 MIGRATED_CALLS = {
     "BigFix Master Class -- Collect Deployment Information (2.5).bes": 188,
+    # The one-task collection for Client Performance Analysis, added 12-28-2026.
+    "BigFix Master Class -- Collect Data for Client Performance Analysis (2.5).bes": 24,
 }
 
 CREATEFILE = re.compile(r"^createfile until (\S+)")

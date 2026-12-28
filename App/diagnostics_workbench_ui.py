@@ -183,9 +183,11 @@ MODULE_DETAILS = {
             "relay details, subnet details, FastHashVerify settings, and client multicore settings."
         ),
         "use": (
-            "Use this with a Client Loop XML or CSV capture and the "
-            "Deployment_Information folder from the Collect Deployment Information "
-            "task. The Client Performance Counters Basic export is also supported."
+            "Run Collect Data for Client Performance Analysis. That one task "
+            "collects everything this module reads. Select the Results folder. "
+            "If you collected separately, use a Client Loop XML or CSV capture "
+            "or the Client Performance Counters Basic export, with the "
+            "Deployment_Information folder from Collect Deployment Information."
         ),
         "consultant": (
             "Confirm the collection period, slow client counts, UDP results, command "

@@ -85,6 +85,11 @@ def test_only_the_full_capture_writes_results_deployment_information():
             "loopResultsBackupFolder",
         ),
         (
+            "Collect Data for Client Performance Analysis",
+            "loopResultsFolder",
+            "loopResultsBackupFolder",
+        ),
+        (
             "Collect Deployment Information",
             "deploymentInfoResultsFolder",
             "deploymentInfoResultsBackupFolder",

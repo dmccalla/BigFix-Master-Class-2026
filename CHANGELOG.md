@@ -5,6 +5,9 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Hold every collection task to the shared root and Results folders with a
+  test. A Health Check task was found writing to a folder of its own, where
+  the application did not look. No task here had the fault.
 - Report the Root Server BufferDir size in KB in Collect Deployment
   Information. "Buffer Dir Size" repeated the file count.
 - The request helper in Collect Deployment Information now matches the main

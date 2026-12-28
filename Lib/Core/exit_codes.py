@@ -78,6 +78,12 @@ OUTCOMES = {
         "Check the saved settings and any pending action for that capture before "
         "starting another.",
     ),
+    # A collection task could not copy earlier results to Backup. It stops
+    # before it removes them.
+    118: (
+        "Backup of earlier results failed",
+        "Check the Backup folder, the free space on that drive and any open files.",
+    ),
 }
 
 

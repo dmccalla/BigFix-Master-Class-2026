@@ -131,6 +131,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <tr><td><strong>106</strong></td><td>The collector could not read or write a file while collecting Client Loop data.</td><td>Check the path in the failed step or diagnostic log. Verify that the input exists, the output drive has space and the file is not locked. Then retry.</td></tr>
 <tr><td><strong>108</strong></td><td>Some Client Loop results or deployment queries are missing.</td><td>Keep the results. Check query_properties_console.log for lookup errors and the Diagnostics summary for failed queries. Repeat the affected collection.</td></tr>
 <tr><td><strong>113</strong></td><td>Collection of Client Loop data stopped after three consecutive API timeouts or unusable responses.</td><td>Check the API address and connectivity from the collection computer. Verify that the API responds before retrying the affected collection.</td></tr>
+<tr><td><strong>118</strong></td><td>The task could not copy the earlier results to Backup. It removed nothing and collected nothing.</td><td>Check the Backup folder, the free space on that drive and any open files. Then run the task again.</td></tr>
 </table></div></div>
 <div class="block">
 <h2>Version and release notes</h2>
@@ -286,7 +287,11 @@ if {exists folder (parameter "loopResultsFolder")}
 // Back up the results of an earlier collection, if any. The backup includes
 // this task's Deployment_Information copy, which sits inside Client_Loop.
 waithidden cmd.exe /C mkdir {parameter "loopResultsBackupFolder"}
-waithidden cmd.exe /C xcopy "{parameter "loopResultsFolder"}" "{parameter "loopResultsBackupFolder"}" /E /Y
+// Stop before anything is removed if the copy to Backup fails. A failed copy
+// ends the action as Failed with exit code 118.
+// /I stops xcopy from asking whether the target is a file or a folder.
+waithidden cmd.exe /C if exist "{parameter "loopResultsFolder"}\" (xcopy "{parameter "loopResultsFolder"}" "{parameter "loopResultsBackupFolder"}" /E /Y /I &amp; if errorlevel 2 (exit 118) else (exit 0))
+continue if {exit code of action = 0}
 endif
 
 // Clean up data from an earlier collection.

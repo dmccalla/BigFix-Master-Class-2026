@@ -5,6 +5,14 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Check the copy to Backup before a task removes earlier results. A failed
+  copy now ends the action as Failed with exit code 118. The task removes
+  nothing after it. The copy was not checked before, so a failed copy still
+  led to the removal. Each affected task form has a row for 118.
+  The copy uses `/I`, so xcopy never waits for an answer when the Backup
+  folder is missing.
+- Name the PerfMon setup logs in the Setup and Run Perfmon Counters form,
+  for an action that fails at `perfmonSetup.bat`.
 - Rewrite the Lab Guide collection exercise for Collect Data for Client
   Performance Analysis. One section replaces the Deployment Information
   section and the counter task section. The form picture shows the new

@@ -33,8 +33,9 @@ def test_shared_outcomes_are_distinct():
         115,
         116,
         117,
+        118,
     }
-    assert len({row[0] for row in codes.OUTCOMES.values()}) == 17
+    assert len({row[0] for row in codes.OUTCOMES.values()}) == 18
 
 
 @pytest.mark.parametrize("native", [2, 3, 105, 110, 124])
@@ -183,6 +184,9 @@ def test_each_exit_panel_matches_its_actions():
         if "$HCStep='post'" in body:
             expected.add(114)
         expected.update(int(n) for n in re.findall(r"\bexit (1|108|116|117)\b", body))
+        # A checked copy to Backup. The cmd line itself returns 118.
+        if "(exit 118)" in body:
+            expected.add(118)
         description = root.findtext(".//Description") or ""
         assert description.count('id="exitHelp"') == int(bool(expected)), path.name
         if not expected:

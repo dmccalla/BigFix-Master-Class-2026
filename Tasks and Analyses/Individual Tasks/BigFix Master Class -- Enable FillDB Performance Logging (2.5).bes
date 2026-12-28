@@ -163,6 +163,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <tr><td><strong>115</strong></td><td>The task could not control the FillDB service. The service may be stopped.</td><td>Review the error in ServiceTransitions.log. Check the FillDB service in Windows Services. Resolve the error and verify the service is running before retrying.</td></tr>
 <tr><td><strong>116</strong></td><td>A FillDB logging value uses a registry type the task cannot restore safely.</td><td>Find the value in ServiceTransitions.log. Leave its type unchanged and ask the BigFix administrator to review it before enabling logging.</td></tr>
 <tr><td><strong>117</strong></td><td>FillDB logging setup stopped because an earlier capture left settings or a saved value lacks its registry type.</td><td>Check ServiceTransitions.log. Finish an earlier capture with its original tasks. If the registry type is missing, confirm it with the customer before restoring the value.</td></tr>
+<tr><td><strong>118</strong></td><td>The task could not copy the earlier log files to Backup. It removed nothing and did not enable logging.</td><td>Check the Backup folder, the free space on that drive and any open files. Then run the task again.</td></tr>
 </table></div></div>
 <div class="block">
 <h2>Version and release notes</h2>
@@ -409,7 +410,11 @@ parameter "fillDBPerfLogsFullName"="{parameter "fillDBPerfLogsFolder" & "\" & pa
 
 if {if (exists folder (parameter "fillDBPerfLogsFolder")) then (exists files of folder (parameter "fillDBPerfLogsFolder")) else (false)}
 folder create "{parameter "fillDBPerfLogsBackupFolder"}"
-waithidden cmd.exe /C xcopy "{parameter "fillDBPerfLogsFolder" & "\*.log"}" "{parameter "fillDBPerfLogsBackupFolder" & "\*.log"}" /E /Y
+// Stop before anything is removed if the copy to Backup fails. A failed copy
+// ends the action as Failed with exit code 118.
+// /I stops xcopy from asking whether the target is a file or a folder.
+waithidden cmd.exe /C if exist "{parameter "fillDBPerfLogsFolder" & "\*.log"}" (xcopy "{parameter "fillDBPerfLogsFolder" & "\*.log"}" "{parameter "fillDBPerfLogsBackupFolder" & "\*.log"}" /E /Y /I & if errorlevel 2 (exit 118) else (exit 0))
+continue if {exit code of action = 0}
 waithidden cmd.exe /C del /F /Q "{parameter "fillDBPerfLogsFolder" & "\*.*"}"
 endif
 

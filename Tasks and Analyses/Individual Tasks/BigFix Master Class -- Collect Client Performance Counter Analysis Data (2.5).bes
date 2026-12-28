@@ -126,6 +126,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <table class="sizes" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px" cellspacing="0" cellpadding="7"><tr><th width="12%" align="left">Code</th><th width="33%" align="left">Meaning</th><th align="left">Next step</th></tr>
 <tr><td><strong>1</strong></td><td>The task could not finish collecting Client performance data.</td><td>Check query_properties_console.log for the failed query or input. Correct the reported problem and run the collection again.</td></tr>
 <tr><td><strong>108</strong></td><td>Some Client performance results could not be retrieved or read.</td><td>Keep the results. Check query_properties_console.log for failed lookups or unreadable responses. Correct the cause and repeat the collection if needed.</td></tr>
+<tr><td><strong>118</strong></td><td>The task could not copy the earlier results to Backup. It removed nothing and collected nothing.</td><td>Check the Backup folder, the free space on that drive and any open files. Then run the task again.</td></tr>
 </table></div></div>
 <div class="block">
 <h2>Version and release notes</h2>
@@ -279,7 +280,11 @@ if {exists folder (parameter "loopResultsFolder")}
 
 // Backup existing results
 waithidden cmd.exe /C mkdir {parameter "loopResultsBackupFolder"}
-waithidden cmd.exe /C xcopy "{parameter "loopResultsFolder"}" "{parameter "loopResultsBackupFolder"}" /E /Y
+// Stop before anything is removed if the copy to Backup fails. A failed copy
+// ends the action as Failed with exit code 118.
+// /I stops xcopy from asking whether the target is a file or a folder.
+waithidden cmd.exe /C if exist "{parameter "loopResultsFolder"}\" (xcopy "{parameter "loopResultsFolder"}" "{parameter "loopResultsBackupFolder"}" /E /Y /I & if errorlevel 2 (exit 118) else (exit 0))
+continue if {exit code of action = 0}
 endif
 
 // Delete the Client_Loop results folder and the Tools folder so the run starts clean.

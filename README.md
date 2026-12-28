@@ -29,7 +29,7 @@ in response to those requests.
 
 | Module | What it needs | What it writes |
 |---|---|---|
-| Client Performance Analysis | A Client Performance Counters export (XML or CSV). Also needs the `Deployment_Information` folder from the Collect Deployment Information task. Optional: the Top 10 evaluation capture and the UDP notification capture. | Mini Report, Infographic, Excel |
+| Client Performance Analysis | A Client Performance Counters export (XML or CSV). Also needs the `Deployment_Information` folder. Collect Data for Client Performance Analysis collects both in one run. Optional: the Top 10 evaluation capture and the UDP notification capture. | Mini Report, Infographic, Excel |
 | Perfmon Infrastructure Analysis | A PerfMon `.blg` capture from a BigFix server, with a second capture optional. | Mini Report, Infographic, Excel |
 | FillDB Performance Analysis | The FillDB performance logs, or the analyzer's CSV. | Mini Report, Infographic |
 

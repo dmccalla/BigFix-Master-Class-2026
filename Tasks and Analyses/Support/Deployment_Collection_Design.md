@@ -1,6 +1,9 @@
 # Deployment Information collection design
 
 This contract applies to Collect Deployment Information in each product repository.
+Collect Data for Client Performance Analysis sends 21 of the same requests with the
+same helper. It passes `-PlannedRequests` and `-QueryContract` at Init and writes to
+`Results\Client_Loop\Deployment_Information`, apart from the full capture.
 Validate standalone tasks first. Where a Day 1 combined task exists, it inherits the
 verified collection behavior afterward. A standalone repository does not need a new
 combined task.

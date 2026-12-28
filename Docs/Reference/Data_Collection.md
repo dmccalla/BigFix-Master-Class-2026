@@ -11,7 +11,8 @@ Folder at it. The Workbench looks in these subfolders:
 ```
 <Data Folder>\
     Client_Loop\              Client Performance Counters export, Top 10 and UDP captures
-    Deployment_Information\   The Collect Deployment Information captures from the root server (required for Client Performance)
+    Client_Loop\Deployment_Information\   The deployment data that Collect Data for Client Performance Analysis collects with the loop capture
+    Deployment_Information\   The Collect Deployment Information captures from the root server, when the two tasks were run separately
     Perfmon\                  One or two PerfMon .blg captures
     FillDB_Performance\       FillDB performance .log files, or the analyzer CSV
 ```
@@ -31,7 +32,7 @@ Reviews how long clients take to evaluate their content, and why.
 | Report Start Date and End Date | Yes | The period the collection covers. |
 | Top 10 slowest evaluations | No | The session relevance query in `Utilities\query_properties.ps1`, or its console export. Adds the Top 10 Most Expensive Evaluations table. |
 | UDP notifications | No | The same script. Adds UDP coverage by relay and by subnet, and the Command Polling Review. |
-| `Deployment_Information` folder | Yes | The Collect Deployment Information task on the root server. The module reads `General_Info`, `Content_Info`, `Operator_Info`, `Action_Info` and `Client_Settings_Info` (the `.xml` capture is preferred and the `.log` is the fallback). Adds the Contributing Factors and Evaluation Frequency sections. Evaluation Frequency reads the active property intervals from `Property_Info`. |
+| `Deployment_Information` folder | Yes | Collect Data for Client Performance Analysis writes it inside `Client_Loop`, and the module reads that copy first. Otherwise use the folder from the Collect Deployment Information task on the root server. The module reads `General_Info`, `Content_Info`, `Operator_Info`, `Action_Info` and `Client_Settings_Info` (the `.xml` capture is preferred and the `.log` is the fallback). Adds the Contributing Factors and Evaluation Frequency sections. Evaluation Frequency reads the active property intervals from `Property_Info`. |
 
 **File names and input locations**
 
@@ -112,16 +113,19 @@ When the site lists more than one version of a task or analysis, use the highest
 
 | Lab | BigFix collection task | Capture to retrieve | Workbench module |
 |---|---|---|---|
-| Client Performance | `BigFix Master Class -- Collect Client Performance Counter Analysis Data` | `Client_Loop_*.xml` or `Client_Loop_*.csv`; the task also produces the optional Top 10 and UDP captures | Client Performance Analysis |
+| Client Performance | `BigFix Master Class -- Collect Data for Client Performance Analysis` | The `Client_Loop` folder. It holds `Client_Loop_*.xml`, the Top 10 and UDP captures and its own `Deployment_Information` folder | Client Performance Analysis |
 | PerfMon | `BigFix Master Class -- Setup and Run Perfmon Counters` | The `.blg` file from each targeted server | Perfmon Infrastructure Analysis |
 | FillDB (time permitting) | `BigFix Master Class -- Enable FillDB Performance Logging` | `FillDBPerf.log` and its rollover files after the reset | FillDB Performance Analysis |
 
 For the Client Performance lab, confirm that the `BigFix Master Class
 -- Client Performance Counters - Basic` analysis is active before running
 the collection task. The collection task runs as a one-time action from the
-root server. Also run `BigFix Master Class -- Collect Deployment Information`
-once on the root server. Client Performance requires its `Deployment_Information`
-folder.
+root server. That one task collects everything Client Performance reads,
+including the `Deployment_Information` folder the module requires.
+
+`BigFix Master Class -- Collect Client Performance Counter Analysis Data` and
+`BigFix Master Class -- Collect Deployment Information` still work when run
+separately. Keep both result folders under `Results`.
 
 For the PerfMon lab, run the task against the role servers in scope and
 retrieve the logs directly from those machines. PerfMon logs are large and are

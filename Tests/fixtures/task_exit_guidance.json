@@ -3,6 +3,14 @@
     "1": ["The task could not finish collecting Client performance data.", "Check query_properties_console.log for the failed query or input. Correct the reported problem and run the collection again."],
     "108": ["Some Client performance results could not be retrieved or read.", "Keep the results. Check query_properties_console.log for failed lookups or unreadable responses. Correct the cause and repeat the collection if needed."]
   },
+  "BigFix Master Class -- Collect Data for Client Performance Analysis": {
+    "1": ["The task could not finish collecting Client Loop data.", "Check query_properties_console.log for Client queries and the Diagnostics folder for deployment queries. Correct the first error before retrying."],
+    "104": ["The BigFix API could not authenticate the account used to collect Client Loop data.", "Verify the server address and use a working BigFix account for this server. Reenter the credentials and retry the affected collection."],
+    "105": ["The collector was denied access to a local file or folder while collecting Client Loop data.", "Identify the path in the failed step or diagnostic log. Verify that the BigFix Client service account can read the input and write the results there."],
+    "106": ["The collector could not read or write a file while collecting Client Loop data.", "Check the path in the failed step or diagnostic log. Verify that the input exists, the output drive has space and the file is not locked. Then retry."],
+    "108": ["Some Client Loop results or deployment queries are missing.", "Keep the results. Check query_properties_console.log for lookup errors and the Diagnostics summary for failed queries. Repeat the affected collection."],
+    "113": ["Collection of Client Loop data stopped after three consecutive API timeouts or unusable responses.", "Check the API address and connectivity from the collection computer. Verify that the API responds before retrying the affected collection."]
+  },
   "BigFix Master Class -- Collect Deployment Information": {
     "1": ["The task could not finish collecting Deployment Information.", "Check the failed action step and the Deployment Information Diagnostics folder. Correct the first reported error and run the collection again."],
     "104": ["The BigFix API could not authenticate the account used to collect Deployment Information.", "Verify the server address and use a working BigFix account for this server. Reenter the credentials and retry the affected collection."],

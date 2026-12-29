@@ -6,7 +6,7 @@
 <style>
 .task { max-width:860px; color: #000032; font: 14px/1.42 Aptos, "Segoe UI", Arial, sans-serif; word-wrap: break-word; margin: 0 0 20px 0; }
 .task td { color: #000032; font: 15px/1.4 "Segoe UI", Arial, sans-serif; word-wrap: break-word; vertical-align: top; }
-.task h1, .task h2, .task h3 { margin: 0; color: #000032; font-family: "HCLTech Roobert", "Segoe UI", Arial, sans-serif; line-height: 1.25; }
+.task h1, .task h2, .task h3 { margin: 0; color: #000032; font-family: "Segoe UI", Arial, sans-serif; line-height: 1.25; }
 .task h1 { font-size: 24px; }
 .task h2 { font-size: 18px; background-color: #EEF1F8; border-bottom: 1px solid #E3E9F1; padding: 10px 18px; }
 .task h3 { font-size: 16px; }
@@ -17,7 +17,7 @@
 .task .title { background-color: #FFFFFF; border-bottom: 1px solid #2EC0CB; padding: 16px 18px; }
 .task .logo { float: left; margin: 3px 14px 4px 0; }
 .task .intro { margin-left: 50px; }
-.task .workbench { margin-bottom: 12px; color: #000032; font: bold 17px/1.12 "HCLTech Roobert", "Segoe UI", Arial, sans-serif; }
+.task .workbench { margin-bottom: 12px; color: #000032; font: bold 17px/1.12 "Segoe UI", Arial, sans-serif; }
 .task .workbench img { vertical-align: middle; margin-right: 10px; }
 .task .workbench span { color: #0F5965; }
 .wide .workbench { float: left; width: 166px; margin: 0; border-right: 1px solid #CFD9E5; }

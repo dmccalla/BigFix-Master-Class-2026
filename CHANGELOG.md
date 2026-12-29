@@ -387,6 +387,15 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
   file alone, so it failed in a shell that sets
   NoDefaultCurrentDirectoryInExePath. It now runs with that setting on and
   off, and from folders whose names hold spaces and symbols. Test only.
+- Remove the task Collect Client Performance Counter Analysis Data. Collect
+  Data for Client Performance Analysis collects the same results and the
+  deployment data the module reads. Both tasks wrote to
+  `Results\Client_Loop`, and each cleared what the other had collected.
+  The User Guide, the Lab Guide, the Data Collection reference
+  page and the Client Performance Counters - Basic analysis form no
+  longer name the removed task.
+- Correct spelling and grammar in the task comments. No action script,
+  relevance or form text changed.
 
 ## [2.2] - 2026-11-02
 

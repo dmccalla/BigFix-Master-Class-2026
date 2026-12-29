@@ -67,8 +67,9 @@ def test_open_action_lookups_find_either_spelling() -> None:
         for lowered, literal in LOOKUP.findall(path.read_text(encoding="utf-8")):
             lookups.append((path.name, lowered, literal))
 
-    # The tasks that start or collect a capture.
-    assert len(lookups) >= 4
+    # The tasks that start or collect a capture. 3 since the older Client
+    # Performance collection task was removed.
+    assert len(lookups) >= 3
     for name, lowered, literal in lookups:
         assert lowered, f"{name} compares the action name case-sensitively"
         assert literal == literal.lower(), name

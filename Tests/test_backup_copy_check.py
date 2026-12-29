@@ -60,7 +60,8 @@ def _backup_copies():
 
 def test_the_tasks_still_have_backup_copies():
     # An empty list would make every other test here pass without checking.
-    assert len({path for path, *_ in _backup_copies()}) >= 5
+    # 4 since the older Client Performance collection task was removed.
+    assert len({path for path, *_ in _backup_copies()}) >= 4
 
 
 def test_every_backup_copy_is_checked_before_the_next_command():

@@ -326,7 +326,7 @@ parameter "actionInfoFile" =  "{parameter "diContentFolder" & "\Action_Info_" & 
 
 //* ====================================================================================================>
 //*
-//*     BACKUP EXISTING FILES, IF PRESENT.  
+//*     BACK UP EXISTING FILES, IF PRESENT.  
 //*
 //* ====================================================================================================>
 
@@ -967,7 +967,7 @@ continue if {exit code of action = 0}
 
 //* ====================================================================================================>
 //*
-//*     LOGIN TO THE API
+//*     LOG IN TO THE API
 //*
 //*     - The login is run by iem login through cmd.exe. It is not run by PowerShell, and the helper never
 //*       sees the user name or password. They are placed on the iem command line.

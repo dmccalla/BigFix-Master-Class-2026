@@ -221,7 +221,7 @@ parameter "perfmonLogsFolder" = "{parameter "resultsFolder" & "\Perfmon"}"
 
 //* ====================================================================================================>
 //*
-//*     BACKUP EXISTING FILES, IF PRESENT.    
+//*     BACK UP EXISTING FILES, IF PRESENT.    
 //*
 //* ====================================================================================================>
 

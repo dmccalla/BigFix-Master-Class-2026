@@ -80,11 +80,6 @@ def test_only_the_full_capture_writes_results_deployment_information():
     ("task", "folder", "backup"),
     [
         (
-            "Collect Client Performance Counter Analysis Data",
-            "loopResultsFolder",
-            "loopResultsBackupFolder",
-        ),
-        (
             "Collect Data for Client Performance Analysis",
             "loopResultsFolder",
             "loopResultsBackupFolder",

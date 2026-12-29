@@ -32,7 +32,7 @@ TASKS = (
     CONTENT_ROOT
     / "Tasks and Analyses"
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes",
+    / "BigFix Master Class -- Collect Data for Client Performance Analysis (2.5).bes",
 )
 SOURCES = (PROJECT / "Utilities" / "query_properties.ps1", *TASKS)
 

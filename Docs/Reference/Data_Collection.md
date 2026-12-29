@@ -123,10 +123,6 @@ the collection task. The collection task runs as a one-time action from the
 root server. That one task collects everything Client Performance reads,
 including the `Deployment_Information` folder the module requires.
 
-`BigFix Master Class -- Collect Client Performance Counter Analysis Data` and
-`BigFix Master Class -- Collect Deployment Information` still work when run
-separately. Keep both result folders under `Results`.
-
 For the PerfMon lab, run the task against the role servers in scope and
 retrieve the logs directly from those machines. PerfMon logs are large and are
 not uploaded by the lab tasks. For FillDB, verify the reset and retrieve the complete log set, including rollover files.

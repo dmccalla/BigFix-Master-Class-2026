@@ -29,9 +29,6 @@ TASKS = PROJECT / "Tasks and Analyses"
 EMBEDDING_TASKS = (
     TASKS
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes",
-    TASKS
-    / "Individual Tasks"
     / "BigFix Master Class -- Collect Data for Client Performance Analysis (2.5).bes",
 )
 ANALYSIS = "BigFix Master Class -- Client Performance Counters - Basic (2.5)"

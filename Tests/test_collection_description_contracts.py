@@ -19,7 +19,7 @@ from defusedxml import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / "Tasks and Analyses" / "Individual Tasks"
 FILES = {
-    "agent": "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes",
+    "agent": "BigFix Master Class -- Collect Data for Client Performance Analysis (2.5).bes",
     "filldb": "BigFix Master Class -- Enable FillDB Performance Logging (2.5).bes",
 }
 ANALYSIS_TITLE = "BigFix Master Class -- Client Performance Counters - Basic (2.5)"

@@ -521,7 +521,7 @@ regset "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "EnablePe
 regdelete "[HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB]" "PerfLogFileSizeLimit"
 
 //*
-//*     If a log file size limit was chosen then set the log sizes limit
+//*     If a log file size limit was chosen then set the log size limit
 //*
 
 if {parameter "fillDBPerfLogsSizeNoLimit" as integer != -1}
@@ -755,7 +755,7 @@ _END_
 move __createfile "{parameter "xmlFilesFolder" & "\disable_filldb_performance_logging.xml"}"
 
 //*
-//*     Login to the API and post the XML file to generate the action.
+//*     Log in to the API and post the XML file to generate the action.
 //*
 
 // Wait up to 15 minutes for the Root Server API to answer (collection limit). Exit code 113 if it does not. The probe accepts any server certificate and sends no credentials.

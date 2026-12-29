@@ -1,9 +1,4 @@
 {
-  "BigFix Master Class -- Collect Client Performance Counter Analysis Data": {
-    "1": ["The task could not finish collecting Client performance data.", "Check query_properties_console.log for the failed query or input. Correct the reported problem and run the collection again."],
-    "108": ["Some Client performance results could not be retrieved or read.", "Keep the results. Check query_properties_console.log for failed lookups or unreadable responses. Correct the cause and repeat the collection if needed."],
-    "118": ["The task could not copy the earlier results to Backup. It removed nothing and collected nothing.", "Check the Backup folder, the free space on that drive and any open files. Then run the task again."]
-  },
   "BigFix Master Class -- Collect Data for Client Performance Analysis": {
     "1": ["The task could not finish collecting Client Loop data.", "Check query_properties_console.log for Client queries and the Diagnostics folder for deployment queries. Correct the first error before retrying."],
     "104": ["The BigFix API could not authenticate the account used to collect Client Loop data.", "Verify the server address and use a working BigFix account for this server. Reenter the credentials and retry the affected collection."],

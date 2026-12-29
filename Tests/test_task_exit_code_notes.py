@@ -16,7 +16,7 @@ TASKS = Path(__file__).resolve().parents[1] / "Tasks and Analyses"
     [
         ("Setup and Run PerfMon Counters", "missing files were optional"),
         (
-            "Collect Client Performance Counter Analysis Data",
+            "Collect Data for Client Performance Analysis",
             "query_properties_console.log",
         ),
     ],
@@ -36,6 +36,6 @@ def test_task_troubleshooting(name, guidance):
     else:
         assert "A command can have its own exit code." in help_text
         assert (
-            "1</strong></td><td>The task could not finish collecting Client performance data."
+            "1</strong></td><td>The task could not finish collecting Client Loop data."
             in help_text
         )

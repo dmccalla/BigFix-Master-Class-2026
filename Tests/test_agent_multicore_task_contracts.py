@@ -22,7 +22,7 @@ COLLECTOR = (
     ROOT
     / "Tasks and Analyses"
     / "Individual Tasks"
-    / "BigFix Master Class -- Collect Client Performance Counter Analysis Data (2.5).bes"
+    / "BigFix Master Class -- Collect Data for Client Performance Analysis (2.5).bes"
 )
 SETTING_NAMES = ("_BESClient_Resource_ScaleWorkTimeWithCPUCores",)
 PROPERTY_NAMES = ("Platform Health Check - Agent Multicore Scaling Enabled",)

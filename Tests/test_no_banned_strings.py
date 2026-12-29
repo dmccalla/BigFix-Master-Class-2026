@@ -20,6 +20,7 @@ allowed. The compound forms below are not.
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,10 +82,18 @@ _ALLOWED_PROJECT_REFERENCES = (
     "https://github.com/dmccalla/BigFix-Master-Class-2026",
 )
 
+# The task forms embed the Workbench icon as base64 text. That text
+# contains "HCL" by chance. Only the exact encoding of the shipped icon file
+# is allowed, so any other embedded image is still scanned.
+_FORM_ICON = base64.b64encode(
+    (ROOT / "Assets" / "workbench_icon.png").read_bytes()
+).decode("ascii")
+
 # Approved references retained after the Master Class task cleanup.
 _ALLOWED_BES_REFERENCES = (
     "<Source>HCL BigFix AVP and Professional Services</Source>",
     "https://help.hcltechsw.com/bigfix/11.0/platform/Platform/Installation/c_logfiles.html",
+    _FORM_ICON,
 )
 
 

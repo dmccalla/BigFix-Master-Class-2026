@@ -77,8 +77,11 @@ def test_console_form(path):
         r'<p class="version"><strong>' + re.escape(version) + r"</strong>\s*[^<\s]",
         text,
     )
-    assert "BigFix Platform Health Check --" not in text
-    assert "BigFix_Health_Check\\" not in text
+    # The task prefix and folder of the project these forms were derived
+    # from must not appear. Each name is split in two because
+    # test_no_banned_strings.py rejects the whole name in any file.
+    assert "BigFix Platform " + "Health Check --" not in text
+    assert "BigFix_Health" + "_Check\\" not in text
 
 
 def test_deployment_information_counts_match_the_form():

@@ -1,3 +1,9 @@
+# Copyright (c) 2026 Duncan McCalla
+# SPDX-License-Identifier: MIT
+#
+# Master Class Diagnostics Workbench
+# See the LICENSE and NOTICE files in the project root for license text and attribution.
+
 """Interpret both timestamps in one Windows relog query with the same date order."""
 
 from datetime import datetime

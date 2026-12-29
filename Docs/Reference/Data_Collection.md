@@ -114,7 +114,7 @@ When the site lists more than one version of a task or analysis, use the highest
 | Lab | BigFix collection task | Capture to retrieve | Workbench module |
 |---|---|---|---|
 | Client Performance | `BigFix Master Class -- Collect Data for Client Performance Analysis` | The `Client_Loop` folder. It holds `Client_Loop_*.xml`, the Top 10 and UDP captures and its own `Deployment_Information` folder | Client Performance Analysis |
-| PerfMon | `BigFix Master Class -- Setup and Run Perfmon Counters` | The `.blg` file from each targeted server | Perfmon Infrastructure Analysis |
+| PerfMon | `BigFix Master Class -- Setup and Run PerfMon Counters` | The `.blg` file from each targeted server | PerfMon Infrastructure Analysis |
 | FillDB (time permitting) | `BigFix Master Class -- Enable FillDB Performance Logging` | `FillDBPerf.log` and its rollover files after the reset | FillDB Performance Analysis |
 
 For the Client Performance lab, confirm that the `BigFix Master Class

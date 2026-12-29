@@ -11,7 +11,12 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
   led to the removal. Each affected task form has a row for 118.
   The copy uses `/I`, so xcopy never waits for an answer when the Backup
   folder is missing.
-- Name the PerfMon setup logs in the Setup and Run Perfmon Counters form,
+- Rename the task Setup and Run Perfmon Counters to Setup and Run PerfMon
+  Counters. The file name and the Console title change. Task forms that
+  look for an open PerfMon action find it under either spelling. Capture
+  paths are unchanged: `Results\Perfmon`, `Scripts\Perfmon` and the
+  `Perfmon_` file prefix. The User Guide and the Lab Guide use the new name.
+- Name the PerfMon setup logs in the Setup and Run PerfMon Counters form,
   for an action that fails at `perfmonSetup.bat`.
 - Rewrite the Lab Guide collection exercise for Collect Data for Client
   Performance Analysis. One section replaces the Deployment Information
@@ -93,7 +98,7 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
   parameter sets that drive in every task. It falls back to C: when
   BESClient.exe is not found. A consultant can still change it. An override
   must be made in every task.
-  - Setup and Run Perfmon Counters now falls back to C: when BESClient.exe is
+  - Setup and Run PerfMon Counters now falls back to C: when BESClient.exe is
     not found. Before, that case failed the action.
 
 - Collect Deployment Information now labels two answers by what their

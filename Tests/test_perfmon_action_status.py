@@ -13,12 +13,12 @@ SITE = next(
     for parent in Path(__file__).resolve().parents
     if (parent / "Tasks and Analyses").is_dir()
 )
-TASKS = list(SITE.rglob("* -- Setup and Run Perfmon Counters (*.bes"))
+TASKS = list(SITE.rglob("* -- Setup and Run PerfMon Counters (*.bes"))
 TASKS += list(SITE.rglob("* -- Day 2 - Performance Capture *.bes"))
 
 
 def test_setup_tasks_present():
-    assert any(" -- Setup and Run Perfmon Counters (" in p.name for p in TASKS)
+    assert any(" -- Setup and Run PerfMon Counters (" in p.name for p in TASKS)
 
 
 @pytest.fixture(params=TASKS, ids=lambda path: path.parent.name)

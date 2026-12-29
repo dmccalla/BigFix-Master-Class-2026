@@ -146,7 +146,7 @@ document.body.ontakeaction = function(event) {
     // This is a warning and not a blocker.
     if (event.contentID == 'Action1') {
         var day1Live = EvaluateRelevance('exists bes actions whose ((name of it contains "Collect SQL Server Information" or name of it contains "Collect Deployment Information" or name of it contains "Collect Deployment Overview" or name of it contains "Collect Deployment Health" or name of it contains "Deployment & SQL Data Collection") and state of it = "Open" and status of result of it as string != "Fixed")');
-        var perfmonLive = EvaluateRelevance('exists bes actions whose (name of it contains "BigFix Master Class -- Setup and Run Perfmon Counters" and state of it = "Open" and (now - time issued of it < 24*hour))');
+        var perfmonLive = EvaluateRelevance('exists bes actions whose (name of it as lowercase contains "bigfix master class -- setup and run perfmon counters" and state of it = "Open" and (now - time issued of it < 24*hour))');
         var loggingWindowOpen = EvaluateRelevance('exists bes actions whose (name of it contains "BigFix Master Class -- Disable " and state of it = "Open" and status of result of it as string != "Fixed")');
         if (day1Live === 'True' || perfmonLive === 'True' || loggingWindowOpen === 'True') { if (!confirm('Another collection action is open. Check its status before starting this collection. Continue?')) { return false; } }
     }

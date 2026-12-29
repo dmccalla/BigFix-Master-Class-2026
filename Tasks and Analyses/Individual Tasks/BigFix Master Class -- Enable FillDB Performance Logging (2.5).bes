@@ -223,11 +223,11 @@ function toggleDurationFields(value) {
 document.body.ontakeaction = function(event) {
     // Warn if Day 1 is still collecting or a Day 2 capture is already running.
     // Day 1 must finish first. Its load would distort the capture.
-    // Do not start a second capture while an earlier Perfmon or FillDB capture is still active.
+    // Do not start a second capture while an earlier PerfMon or FillDB capture is still active.
     // This is a warning and not a blocker. OK continues and Cancel stops.
     if (event.contentID == 'Action1') {
         var day1Open = EvaluateRelevance('exists bes action whose ((name of it contains "Collect SQL Server Information" or name of it contains "Collect Deployment Information" or name of it contains "Collect Deployment Overview" or name of it contains "Collect Deployment Health" or name of it contains "Deployment & SQL Data Collection") and state of it = "Open" and status of result of it as string != "Fixed")');
-        var perfmonActive = EvaluateRelevance('exists bes actions whose (name of it contains "BigFix Master Class -- Setup and Run Perfmon Counters" and state of it = "Open" and (now - time issued of it < 24*hour))');
+        var perfmonActive = EvaluateRelevance('exists bes actions whose (name of it as lowercase contains "bigfix master class -- setup and run perfmon counters" and state of it = "Open" and (now - time issued of it < 24*hour))');
         var fillDBActive = EvaluateRelevance('exists bes actions whose (name of it contains "BigFix Master Class -- Disable FillDB Performance Logging" and state of it = "Open" and status of result of it as string != "Fixed")');
         if (day1Open === 'True' || perfmonActive === 'True' || fillDBActive === 'True') { if (!confirm('Another collection action is open. Overlapping runs can distort the performance data. Continue?')) { return false; } }
     }

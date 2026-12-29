@@ -14,7 +14,7 @@ TASKS = Path(__file__).resolve().parents[1] / "Tasks and Analyses"
 @pytest.mark.parametrize(
     "name, guidance",
     [
-        ("Setup and Run Perfmon Counters", "missing files were optional"),
+        ("Setup and Run PerfMon Counters", "missing files were optional"),
         (
             "Collect Client Performance Counter Analysis Data",
             "query_properties_console.log",

@@ -50,7 +50,7 @@
     "115": ["The task could not control the FillDB service. The service may be stopped.", "Review the error in ServiceTransitions.log. Check the FillDB service in Windows Services. Resolve the error and verify the service is running before retrying."],
     "117": ["The saved FillDB logging settings lack a registry type. The restore stopped.", "Find the affected value in ServiceTransitions.log. Confirm the original registry type with the customer before restoring it. Do not guess the type."]
   },
-  "BigFix Master Class -- Setup and Run Perfmon Counters": {
+  "BigFix Master Class -- Setup and Run PerfMon Counters": {
     "118": ["The task could not copy the earlier results to Backup. It removed nothing and collected nothing.", "Check the Backup folder, the free space on that drive and any open files. Then run the task again."]
   }
 }

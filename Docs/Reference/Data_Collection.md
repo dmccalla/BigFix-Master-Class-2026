@@ -12,7 +12,7 @@ Folder at it. The Workbench looks in these subfolders:
 <Data Folder>\
     Client_Loop\              Client Performance Counters export, Top 10 and UDP captures
     Client_Loop\Deployment_Information\   The deployment data that Collect Data for Client Performance Analysis collects with the loop capture
-    Deployment_Information\   The Collect Deployment Information captures from the root server, when the two tasks were run separately
+    Deployment_Information\   The Collect Deployment Information captures from the root server, when that task was run separately
     Perfmon\                  One or two PerfMon .blg captures
     FillDB_Performance\       FillDB performance .log files, or the analyzer CSV
 ```

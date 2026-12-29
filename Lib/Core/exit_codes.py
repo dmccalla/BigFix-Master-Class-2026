@@ -84,6 +84,23 @@ OUTCOMES = {
         "Backup of earlier results failed",
         "Check the Backup folder, the free space on that drive and any open files.",
     ),
+    # Cluster safety. The task forms carry the full guidance, approved by
+    # Duncan 12-29-2026. A task checks how a service is managed before it
+    # changes anything and leaves the service as it found it.
+    # Approved wording, 12-29-2026: the labels and guidance for 119 to 121.
+    119: (
+        "A failover cluster manages the service",
+        "Leave service changes to the cluster administrator.",
+    ),
+    120: (
+        "Could not confirm that it was safe to proceed",
+        "Check ServiceTransitions.log for the reason and contact the server "
+        "administrator.",
+    ),
+    121: (
+        "Service was already stopped",
+        "Ask the server administrator whether it should be running.",
+    ),
 }
 
 

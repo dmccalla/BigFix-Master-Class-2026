@@ -8,139 +8,23 @@
 
 from __future__ import annotations
 
-import json
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 from defusedxml import ElementTree as ET
+from service_harness_support import (
+    HARNESS,
+    LIMIT,
+    POWERSHELL,
+    run_powershell,
+    run_transition,
+    scenario_source,
+)
 
 from Utilities.service_transition_commands import powershell_body
 
-POWERSHELL = shutil.which("powershell.exe") or shutil.which("pwsh")
-EXIT = "exit $script:HCExitCode;"
-LIMIT = 3600
 pytestmark = pytest.mark.skipif(not POWERSHELL, reason="PowerShell is required")
-
-HARNESS = r"""
-$script:virtualSeconds = 0;
-$script:starts = 0;
-$script:stops = 0;
-$script:stopAt = [int]$scenario.stopAfter;
-$script:startAt = 0;
-$script:ackAt = -1;
-$script:fake = [pscustomobject]@{Status=[string]$scenario.initial; ServiceName='FakeService'};
-$script:fake | Add-Member ScriptMethod Refresh {
-    # lateStop: the stop was accepted but the state still reads Running for a while.
-    if ($script:ackAt -ge 0 -and $this.Status -eq 'Running' -and $script:virtualSeconds -ge $script:ackAt) {
-        $this.Status = 'Stopped';
-        $script:ackAt = -1;
-    };
-    if ($this.Status -eq 'StopPending' -and $script:virtualSeconds -ge $script:stopAt) {
-        $this.Status = 'Stopped';
-    };
-    if ($this.Status -eq 'StartPending' -and $script:virtualSeconds -ge $script:startAt) {
-        $this.Status = 'Running';
-    };
-};
-$script:fake | Add-Member ScriptMethod Start {
-    $script:starts++;
-    if ($scenario.failStart) { throw 'Synthetic start rejected' };
-    # ignoreStarts: Windows accepts the request but the service stays Stopped.
-    if ($script:starts -le [int]$scenario.ignoreStarts) { return };
-    if ($this.Status -eq 'StopPending') { throw 'Started before shutdown completed' };
-    $this.Status = 'StartPending';
-    $script:startAt = $script:virtualSeconds + [int]$scenario.startAfter;
-};
-function Get-Service {
-    param($Name, $DisplayName, $ErrorAction);
-    if (-not $scenario.missing -and (($Name -and -not $scenario.displayOnly) -or ($DisplayName -and $scenario.displayOnly))) { $script:fake };
-};
-function Stop-Service {
-    param($InputObject, [switch]$Force, [switch]$NoWait, $ErrorAction);
-    if (-not $NoWait) { throw 'Blocking stop is forbidden by the harness' };
-    $script:stops++;
-    if ($scenario.failBeforeStop) { throw 'Synthetic stop rejected' };
-    if ($scenario.lateStop) {
-        $script:ackAt = $script:virtualSeconds + [int]$scenario.lateStop;
-    } else {
-        $InputObject.Status = if ($scenario.unexpectedRunning) { 'Running' } else { 'StopPending' };
-    };
-    if ($scenario.failAfterStop) { throw 'Synthetic error after stop accepted' };
-};
-function Get-CimInstance {
-    param($ClassName, $Filter);
-    # pidChangeAt: the service process is replaced, as a crash and restart would.
-    $id = if ($scenario.pidChangeAt -and $script:virtualSeconds -ge [int]$scenario.pidChangeAt) { 2000 } else { 1000 };
-    [pscustomobject]@{ProcessId=$id};
-};
-function Start-Sleep {
-    param([int]$Seconds);
-    $script:virtualSeconds += $Seconds;
-    if ($script:virtualSeconds -gt 7200) { throw 'Harness detected an endless wait' };
-};
-function New-TestClock {
-    $watch = [pscustomobject]@{Started=$script:virtualSeconds};
-    $watch | Add-Member ScriptProperty Elapsed {
-        [TimeSpan]::FromSeconds($script:virtualSeconds - $this.Started);
-    };
-    return $watch;
-};
-$script:HCResultCode = -1;
-& { __BODY__ };
-$result = [pscustomobject]@{
-    code=$script:HCResultCode; state=$script:fake.Status;
-    starts=$script:starts; stops=$script:stops; seconds=$script:virtualSeconds;
-};
-Write-Output ('__HC_RESULT__' + ($result | ConvertTo-Json -Compress));
-"""
-
-
-def run_transition(
-    tmp_path: Path, target: str, *, shipped_body: str | None = None, **scenario
-):
-    values = {
-        "initial": "Running",
-        "stopAfter": 0,
-        "startAfter": 0,
-        "ignoreStarts": 0,
-        **scenario,
-    }
-    log = tmp_path / "ServiceTransitions.log"
-    ps_log = str(log).replace("'", "''")
-    scenario_json = json.dumps(values).replace("'", "''")
-    body = shipped_body or powershell_body("FakeService", target)
-    # Substitute only the monotonic clock. All transition and recovery code is
-    # the exact production body; fake Start-Sleep advances virtual time.
-    body = body.replace("[Diagnostics.Stopwatch]::StartNew()", "(New-TestClock)")
-    # The body ends the process with its exit code. Keep the code instead, so
-    # the harness can report the fake service afterwards.
-    assert body.count(EXIT) == 1
-    body = body.replace(EXIT, "$script:HCResultCode = $script:HCExitCode;")
-    source = (
-        f"$scenario = '{scenario_json}' | ConvertFrom-Json;\n"
-        f"$LogPath = '{ps_log}';\n" + HARNESS.replace("__BODY__", body)
-    )
-    script = tmp_path / "harness.ps1"
-    script.write_text(source, encoding="utf-8")
-    result = subprocess.run(
-        [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    summary = next(
-        line.removeprefix("__HC_RESULT__")
-        for line in result.stdout.splitlines()
-        if line.startswith("__HC_RESULT__")
-    )
-    outcome = json.loads(summary)
-    outcome["ok"] = outcome["code"] == 0
-    return outcome, log.read_text(encoding="utf-8")
 
 
 def test_twenty_two_minute_stop_completes_with_regular_progress(tmp_path):
@@ -259,29 +143,45 @@ def test_stop_that_still_reads_running_for_a_moment_is_not_a_failure(tmp_path):
     assert "ERROR" not in log
 
 
-def test_recovery_failure_reports_operator_intervention(tmp_path):
+def test_failed_start_reports_operator_intervention_without_another_start(tmp_path):
+    # HC10: recovery restores Running only after a stop this step requested.
+    # The start step did not stop the service, so it makes no second request.
     result, log = run_transition(tmp_path, "Running", initial="Stopped", failStart=True)
     assert result["code"] == 115 and result["state"] == "Stopped"
-    assert result["starts"] == 2
-    assert "RECOVERY FAILED" in log and "operator intervention required" in log
+    assert result["starts"] == 1
+    assert "No recovery: this step did not stop the service" in log
+    assert "operator intervention required" in log
 
 
-def test_start_waits_for_an_existing_stop_before_starting(tmp_path):
-    result, _ = run_transition(
+def test_start_step_leaves_a_stop_in_progress_alone(tmp_path):
+    # Before HC10 the start step waited for the stop and then started the
+    # service. A pending state now means the task cannot confirm it is safe.
+    result, log = run_transition(
         tmp_path,
         "Running",
         initial="StopPending",
         stopAfter=22 * 60,
     )
-    assert result["ok"] and result["state"] == "Running"
-    assert result["seconds"] == 1330 and result["starts"] == 1
-
-
-@pytest.mark.parametrize("target", ["Stopped", "Running"])
-def test_already_at_target_does_not_request_another_transition(tmp_path, target):
-    result, _ = run_transition(tmp_path, target, initial=target)
-    assert result["ok"] and result["state"] == target
+    assert result["code"] == 120 and result["state"] == "StopPending"
     assert result["starts"] == 0 and result["stops"] == 0
+    assert "FAILED with exit code 120. The service state is StopPending." in log
+
+
+def test_running_service_needs_no_start(tmp_path):
+    result, _ = run_transition(tmp_path, "Running", initial="Running")
+    assert result["ok"] and result["state"] == "Running"
+    assert result["starts"] == 0 and result["stops"] == 0
+
+
+def test_stop_step_leaves_a_stopped_service_stopped(tmp_path):
+    # Before HC10 this returned 0, so the task went on to start the service.
+    result, log = run_transition(tmp_path, "Stopped", initial="Stopped")
+    assert result["code"] == 121 and result["state"] == "Stopped"
+    assert result["starts"] == 0 and result["stops"] == 0
+    assert (
+        "[FillDB stop] FAILED with exit code 121. The service was already stopped."
+        " The task left it stopped." in log
+    )
 
 
 def test_missing_service_fails_clearly(tmp_path):
@@ -344,33 +244,18 @@ def test_actual_direct_and_generated_task_commands_handle_a_late_stop(
 def test_native_powershell_exit_code_preserves_failure_after_recovery(
     tmp_path, stop_error
 ):
-    scenario = {
-        "initial": "Running",
-        "stopAfter": 1320,
-        "startAfter": 0,
-        "ignoreStarts": 0,
-        "failAfterStop": stop_error,
-    }
-    log_path = str(tmp_path / "service.log").replace("'", "''")
     body = powershell_body("FakeService", "Stopped").replace(
         "[Diagnostics.Stopwatch]::StartNew()",
         "(New-TestClock)",
     )
     source = (
-        f"$scenario = '{json.dumps(scenario)}' | ConvertFrom-Json;\n"
-        f"$LogPath = '{log_path}';\n"
+        scenario_source(tmp_path, {"stopAfter": 1320, "failAfterStop": stop_error})
         + HARNESS.split("$script:HCResultCode = -1;", 1)[0]
         + body
     )
     script = tmp_path / "exit_code.ps1"
     script.write_text(source, encoding="utf-8")
-    result = subprocess.run(
-        [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    result = run_powershell(script)
     # The unmodified body ends the process with the Console exit code.
     assert result.returncode == (115 if stop_error else 0), result.stdout + result.stderr
     if stop_error:

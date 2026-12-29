@@ -20,7 +20,12 @@ from pathlib import Path
 
 import pytest
 
-from Utilities.service_transition_commands import api_step_command, service_command
+from Utilities.service_transition_commands import (
+    _gate_passes,
+    api_step_command,
+    service_command,
+    unescape_xml,
+)
 
 HERE = Path(__file__).resolve()
 SITE = next(
@@ -58,21 +63,39 @@ def test_no_task_uses_a_blind_net_stop_or_start(path: Path) -> None:
 
 @pytest.mark.parametrize("path", TASKS, ids=lambda p: p.name[-60:])
 def test_every_service_stop_and_start_waits_and_is_checked(path: Path) -> None:
+    """Every service request and cluster check is the generated command.
+
+    A stop or start must end the action when it fails. Since HC10 (12-29-2026) a
+    cluster check in a reset keeps its result in its parameter, so the reset can
+    skip its changes and report the result at the end.
+    """
     lines = _lines(path)
     for i, line in enumerate(lines):
         if "powershell.exe" in line and "Get-Service" in line:
-            gate = _next_nonblank(lines, i)
-            assert GATE.match(gate), f"no failure check after: {line.strip()[:100]}"
-            identity = re.search(r"\$Name='([^']+)'; \$Target='(Stopped|Running)';", line)
+            gate = unescape_xml(_next_nonblank(lines, i)).strip()
+            identity = re.search(
+                r"\$Name='([^']+)'; \$Target='(Stopped|Running|Check)'; "
+                r"\$HCKey='([^']+)';",
+                line,
+            )
             assert identity, f"Unmanaged service command: {line.strip()[:120]}"
-            passes = 2 if "{{exit code" in gate else 1
-            assert line.strip() == service_command(*identity.groups(), passes)
+            name, target, key = identity.groups()
+            passes = _gate_passes(target, key, gate)
+            assert passes, f"no failure check after: {line.strip()[:100]}"
+            assert line.strip() == service_command(name, target, key, passes)
             assert "WaitForStatus(" not in line
 
 
 def test_inline_service_commands_fit_windows_command_lines() -> None:
-    for target in ("Stopped", "Running"):
-        assert len(service_command("BES Web Reports Server", target, 2)) < 8191
+    """BigFix starts powershell.exe directly, so the process limit applies.
+
+    A Windows command line holds at most 32,767 characters. The 8,191 limit
+    belongs to cmd.exe, which these commands do not use. Since HC10 the cluster
+    functions make a generated stop or start about 12,600 characters.
+    """
+    for target in ("Stopped", "Running", "Check"):
+        command = service_command("FillDB", target, "filldbperf-restore", 2)
+        assert len(command) < 32767
 
 
 @pytest.mark.parametrize("path", TASKS, ids=lambda p: p.name[-60:])

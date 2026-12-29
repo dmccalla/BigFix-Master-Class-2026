@@ -34,8 +34,11 @@ def test_shared_outcomes_are_distinct():
         116,
         117,
         118,
+        119,
+        120,
+        121,
     }
-    assert len({row[0] for row in codes.OUTCOMES.values()}) == 18
+    assert len({row[0] for row in codes.OUTCOMES.values()}) == 21
 
 
 @pytest.mark.parametrize("native", [2, 3, 105, 110, 124])
@@ -177,6 +180,9 @@ def test_each_exit_panel_matches_its_actions():
             expected.update((1, 104, 105, 106, 108, 113))
         if "$Target='Stopped'" in body:
             expected.update((110, 111, 115))
+        # The cluster check before any change (approved 12-29-2026).
+        if "$Target='Check'" in body:
+            expected.update((119, 120, 121))
         if "$HCStep='login'" in body:
             expected.update((1, 104, 107))
         if "$HCStep='probe'" in body:

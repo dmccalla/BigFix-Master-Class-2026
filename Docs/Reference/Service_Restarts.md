@@ -33,6 +33,7 @@ that started no process can have no code.
 
 | Step | Limit | What to check |
 |---|---|---|
+| Cluster check | On error | 119, 120 or 121. Nothing changed for that service. See Cluster check. |
 | Windows stop | 60 minutes | 110. The service may stop later. Resolve the transition before another action. |
 | Windows start | 60 minutes | 111. The same process must remain Running for 10 seconds. A start still at Stopped after 30 seconds gets one retry. |
 | Windows service request | On error | 115. Check the service name, installation and Windows error. |
@@ -44,6 +45,26 @@ Read `%ProgramData%\MasterClassWorkbench\ServiceTransitions.log` and the BigFix 
 log for the affected action. The helper logs progress every 30 seconds
 during a service transition. It never kills a service. A login or post
 timeout ends the command. It cannot cancel work the server already accepted.
+
+## Cluster check
+
+Approved 12-29-2026 (HC10). Each action checks a service before its
+first change to that service. The check changes nothing.
+
+- **119** A failover cluster manages the service.
+- **120** The task could not confirm that it is safe to proceed. A
+  pending, paused or unreadable state, a running dependent service and
+  an unreadable cluster all give 120.
+- **121** The service was already stopped. The task never starts it.
+
+A start runs only after the same action stopped the service. The stop
+step sets the `hcStopped_<key>` action parameter and the start reads it.
+Only settings and registry writes sit between them. If a write fails,
+the action ends and the service stays stopped. The stop line in
+ServiceTransitions.log names it, with no start line after it.
+
+A reset keeps the check result in `hcGuard_<key>_reset`. It skips its
+changes when the check did not pass and ends with that code.
 
 ## Failures and recovery
 
@@ -64,7 +85,8 @@ Keep the completed log and its rollover files.
 
 ## Maintaining the task definitions
 
-The readable source is `Utilities/health_check_service_transition.ps1`.
+The readable sources are `Utilities/health_check_service_transition.ps1`
+and `Utilities/health_check_cluster_guard.ps1`.
 Regenerate its inline copies from the application directory with
 `python Utilities/service_transition_commands.py`. Each BES task is self-contained.
 Generated cleanup actions embed the same controller. Import corrected task
@@ -76,7 +98,7 @@ actions separately. Repository edits do not rewrite existing action scripts.
 Run these checks from the application directory.
 
 ```powershell
-python -m pytest Tests/test_task_service_restarts.py Tests/test_service_transition_behavior.py
+python -m pytest Tests/test_task_service_restarts.py Tests/test_service_transition_behavior.py Tests/test_cluster_guard_behavior.py Tests/test_cluster_guard_task_contracts.py
 ```
 The behavior tests run native PowerShell against fake services and a virtual
 clock. They cover a 22-minute stop, a start longer than five minutes, late-stop

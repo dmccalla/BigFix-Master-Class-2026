@@ -381,6 +381,10 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 - Update the development dependency PyYAML to 6.0.5 under the seven-day cooldown. It limits the input behind CVE-2026-142207.
 
 - Check how the FillDB service is managed before Enable FillDB Performance Logging, its automatic reset or its POST HEALTH CHECK ONLY task changes it. A FillDB that a Windows failover cluster manages is left alone and the task ends as Failed with exit code 119. When the check cannot confirm that a change is safe, the code is 120. A FillDB that was already stopped is never started, and the code is 121. Each check writes a line to `%ProgramData%\BigFixHealthCheck\ServiceTransitions.log`.
+- Run the PerfMon setup test batch by its full path. The test named the
+  file alone, so it failed in a shell that sets
+  NoDefaultCurrentDirectoryInExePath. It now runs with that setting on and
+  off, and from folders whose names hold spaces and symbols. Test only.
 
 ## [2.2] - 2026-11-02
 

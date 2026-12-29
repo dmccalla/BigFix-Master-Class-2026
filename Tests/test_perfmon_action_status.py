@@ -60,9 +60,8 @@ def _environment(setting_on: bool) -> dict[str, str]:
 def _run_batch(batch: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
     """Run a test batch file by its full path, in its own folder.
 
-    Duncan, 12-29-2026: "Use an explicit path to the test batch file." A bare
-    file name failed with "'setup.bat' is not recognized" wherever the
-    setting above was on, before the batch ran at all.
+    A bare file name failed with "'setup.bat' is not recognized" wherever
+    the setting above was on, before the batch ran at all.
 
     /S with the doubled quotes makes cmd.exe take the quoted path as
     written. Without it a space beside an ampersand or a parenthesis in a

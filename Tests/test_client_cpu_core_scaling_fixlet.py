@@ -44,7 +44,10 @@ def test_client_cpu_multicore_scaling_fixlet_is_a_reusable_1107_fixlet() -> None
     assert "_BESClient_Resource_WorkIdle" not in script
     assert "_BESClient_Resource_SleepIdle" not in script
 
+    # The Console form changed on 12-26-2026. The shared form container
+    # replaced hc-wrap. The prerequisites section replaced the READ BEFORE
+    # YOU RUN banner, and it states the minimum Client version.
     description = fixlet.findtext("Description") or ""
-    assert "hc-wrap" in description
-    assert "READ BEFORE YOU RUN" in description
-    assert "BigFix 11.0.7 or later" in description
+    assert 'id="hcForm"' in description
+    assert "<h2>Check the prerequisites</h2>" in description
+    assert "This setting requires BigFix Client 11.0.7 or later." in description

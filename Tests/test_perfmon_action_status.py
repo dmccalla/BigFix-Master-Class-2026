@@ -46,6 +46,66 @@ def setup(request):
     return batch[1].splitlines()
 
 
+# Windows does not search the current folder for a program named without a
+# path when this variable is set. Some shells set it.
+SETTING = "NoDefaultCurrentDirectoryInExePath"
+
+
+def _environment(setting_on: bool) -> dict[str, str]:
+    """A child environment with the setting on or off.
+
+    The test process keeps its own environment. Only the cmd.exe child gets
+    this copy, so the machine and the shell are left as they are.
+    """
+    env = {k: v for k, v in os.environ.items() if k.casefold() != SETTING.casefold()}
+    if setting_on:
+        env[SETTING] = "1"
+    return env
+
+
+def _run_batch(batch: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
+    """Run a test batch file by its full path, in its own folder.
+
+    A bare file name failed with "'setup.bat' is not recognized" wherever
+    the setting above was on, before the batch ran at all.
+
+    /S with the doubled quotes makes cmd.exe take the quoted path as
+    written. Without it a space beside an ampersand or a parenthesis in a
+    folder name splits the path.
+    """
+    return subprocess.run(
+        f'cmd.exe /D /S /C ""{batch}""',
+        cwd=batch.parent,
+        env=env,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        timeout=15,
+    )
+
+
+@pytest.fixture(params=[True, False], ids=["setting on", "setting off"])
+def child_env(request):
+    """Run each batch case with the Windows setting on and off."""
+    return _environment(request.param)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Requires cmd.exe")
+@pytest.mark.parametrize(
+    "folder", ["plain", "with a space", "with (parentheses) & an ampersand"]
+)
+def test_a_batch_runs_by_its_full_path_from_any_folder(tmp_path, child_env, folder):
+    """The invocation alone: the exit code comes back and the folder is right."""
+    home = tmp_path / folder
+    home.mkdir()
+    batch = home / "setup.bat"
+    batch.write_text("echo ran>>calls.txt\nexit /b 7\n", encoding="ascii")
+
+    result = _run_batch(batch, child_env)
+
+    assert result.returncode == 7, result.stderr
+    assert (home / "calls.txt").read_text().split() == ["ran"]
+
+
 def test_setup_propagates_native_errors(setup):
     create, start = [
         i
@@ -63,7 +123,7 @@ def test_setup_propagates_native_errors(setup):
     [(0, 0, 0), (5, 0, 5), (0, 9, 9), (-2, 0, -2)],
 )
 def test_setup_batch_stops_before_masking_failures(
-    tmp_path, setup, create, start, expected
+    tmp_path, setup, child_env, create, start, expected
 ):
     # Replace every logman call. Tests must never touch a real counter set.
     # Failed cleanup is normal on a host with no prior BFPerf capture.
@@ -78,13 +138,7 @@ def test_setup_batch_stops_before_masking_failures(
             lines.append(line)
     batch = tmp_path / "setup.bat"
     batch.write_text("\n".join(lines) + "\n", encoding="ascii")
-    result = subprocess.run(
-        ["cmd.exe", "/D", "/C", batch.name],
-        cwd=tmp_path,
-        capture_output=True,
-        stdin=subprocess.DEVNULL,
-        timeout=15,
-    )
-    assert result.returncode & 0xFFFFFFFF == expected & 0xFFFFFFFF
+    result = _run_batch(batch, child_env)
+    assert result.returncode & 0xFFFFFFFF == expected & 0xFFFFFFFF, result.stderr
     calls = (tmp_path / "calls.txt").read_text().splitlines()
     assert calls == ["stop", "delete", "create"] + ([] if create else ["start"])

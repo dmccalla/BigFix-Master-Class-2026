@@ -5,6 +5,7 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Sign in to the IEM CLI immediately before the deployment queries in Client Performance so long captures do not leave the session idle.
 - Check the copy to Backup before a task removes earlier results. A failed
   copy now ends the action as Failed with exit code 118. The task removes
   nothing after it. The copy was not checked before, so a failed copy still

@@ -303,10 +303,6 @@ waithidden cmd.exe /C mkdir "{parameter "rootFolder"}"
 waithidden cmd.exe /C mkdir "{parameter "loopResultsFolder"}"
 waithidden cmd.exe /C mkdir "{parameter "loopScriptsFolder"}"
 
-// Log in to the API with the iem CLI. The user name and password come from the task form and are placed on this command line.
-waithidden cmd.exe /C ""{parameter "cliFolder" &amp; "\iem"}" login -q --server=https://{if ((parameter "rootServerName") != "") then (parameter "rootServerName") else (host name of root server)}:{parameter "apiPort"} --user="{parameter "apiUsername"}" --password="{parameter "apiPassword"}" --masthead="{preceding text of last "\" of pathname of data folder of client &amp; "\actionsite.afxm"}""
-parameter "standaloneClientLogin" = "{exit code of action as string}"
-
 // The script below captures loop times, UDP notification data and Top 10 evaluation times.
 
 // Write the PowerShell script that queries the REST API in batches and builds the loop, UDP and Top 10 files.
@@ -1707,6 +1703,10 @@ move __createfile "{parameter "diRequestHelper"}"
 // Check the helper result before another command can replace it. A bare exit can show Fixed even when the helper failed.
 waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Init -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}" -SelectedSections "General=true;ClientSettings=true;Operators=true;Content=true;Properties=true;Actions=true" -PauseSeconds "{parameter "apiQueryDelaySeconds"}" -DataLogs "{(parameter "generateLogFiles" | "0")}" -TaskType "Standalone" -ClientVersion "{version of client}" -PlannedRequests 21 -QueryContract ea1d4d2cc5ed322c224e8a0b061497d569335daffb602596e485e46af00490e3
 continue if {exit code of action = 0}
+// The PowerShell capture uses its own API connection and does not renew the IEM session.
+// Log in to the API with the iem CLI. The user name and password come from the task form and are placed on this command line.
+waithidden cmd.exe /C ""{parameter "cliFolder" &amp; "\iem"}" login -q --server=https://{if ((parameter "rootServerName") != "") then (parameter "rootServerName") else (host name of root server)}:{parameter "apiPort"} --user="{parameter "apiUsername"}" --password="{parameter "apiPassword"}" --masthead="{preceding text of last "\" of pathname of data folder of client &amp; "\actionsite.afxm"}""
+parameter "standaloneClientLogin" = "{exit code of action as string}"
 waithidden powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{parameter "diRequestHelper"}" -Mode Login -NativeExitCode {parameter "standaloneClientLogin"} -StateFile "{parameter "diCollectorState"}" -CsvFile "{parameter "diCollectorCsv"}"
 continue if {exit code of action = 0}
 parameter "generalInfoFileXML" = "{parameter "deploymentInfoResultsFolder" &amp; "\General_Info_" &amp; computer name &amp; "_" &amp; id of action as string &amp; ".xml"}"

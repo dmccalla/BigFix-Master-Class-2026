@@ -431,9 +431,14 @@ function NewComputerIdBatch($Ids) {
 
 # Retry a failed or short batch as smaller batches.
 function CaptureBatchWithFallback($Template, $OutputPath, $Label, $Filter, $Batch, $BatchName, [bool]$RequireFullCount) {
+    # Intersect the scoped set with the batch ID range. Earlier code built
+    # "set of BES computers whose (id range)" which captured every computer in
+    # that range, ignoring the group or filter test from ComputerSetRelevance.
+    # Using elements of that set keeps the group membership in play, so a batch
+    # whose min and max span nonmembers still excludes them.
+    $setRel = ComputerSetRelevance $Filter
     $scope = "id of it >= $($Batch.Low) and id of it <= $($Batch.High)"
-    if (-not [string]::IsNullOrWhiteSpace($Filter)) { $scope = "($Filter) and $scope" }
-    $rel = $Template.Replace("COMPUTERSET", "set of BES computers whose ($scope)")
+    $rel = $Template.Replace("COMPUTERSET", "set of ((elements of ($setRel)) whose ($scope))")
     try {
         $result = InvokeBigFixQueryRaw $rel "$Label batch $BatchName"
         if ($RequireFullCount -and $result.Count -lt $Batch.Expected) {

@@ -5,6 +5,8 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Keep the informational note in Client Performance Mini Reports without a findings heading or an empty assessment.
+- Document Client Performance group selection, Mini Report results and the UDP filter.
 - Reframe the Client Performance mini report as informational. It reports observed values and per-row status labels and raises no findings. Findings live in the full Master Class Diagnostics Workbench report.
 - Move the mini-report informational note into the Findings raised section of the infographic so the graphic fits on the first page.
 - Restructure the Top 10 Most Expensive Evaluations section with a short lead before the table and one follow-up idea per paragraph after it.

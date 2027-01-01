@@ -26,6 +26,10 @@ somewhere else, or under another name, can always be chosen by hand with
 
 Reviews how long clients take to evaluate their content, and why.
 
+Under **Collection scope**, leave **All computers (no filter)** selected to include the whole deployment. To limit the collection, select a group under **Computer group (optional)**. Check the group name before you run the task.
+
+Keep `collection-scope.json` with the files from the same Client_Loop folder. Save each run separately. For a group collection, check **Collection Scope** on the **Health Summary** worksheet before sharing results.
+
 | Input | Required | Source |
 |---|---|---|
 | Client Performance Counters export | Yes | The analysis export from the BigFix console, or the XML written by `Utilities\query_properties.ps1`. Use the **Basic** export. The Advanced export carries extra columns and is not supported. |

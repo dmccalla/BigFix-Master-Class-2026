@@ -5435,7 +5435,9 @@ def generate_word(
                 + " These are the slowest evaluations each device reported. "
                 + top10_ranking_sentences(loop_offenders)
                 + " Occurrences is how many times an evaluation appeared in "
-                "a device's Top 10. " + top10_interval_sentences(property_intervals)
+                "a device's Top 10. A device lists fewer than 10 rows when its "
+                "last evaluation cycle covered fewer items. "
+                + top10_interval_sentences(property_intervals)
             )
         )
         build_word_table(

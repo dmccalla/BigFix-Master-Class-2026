@@ -717,7 +717,7 @@ function ComputerSetRelevance($Filter) {{
 }
 
 function LogCollectionScope {{
-    # One scope line. The Report Builder parses this prefix; keep the shape stable.
+    # One scope line. The get_loop_health reader parses this prefix; keep the shape stable.
     $total = "unknown"
     try {{ $total = @(InvokeBigFixQuery "number of bes computers")[0] } catch {{ }
     if ([string]::IsNullOrWhiteSpace($ComputerGroup)) {{

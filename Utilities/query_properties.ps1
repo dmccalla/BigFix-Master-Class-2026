@@ -38,9 +38,18 @@ param(
     # Optional relevance to limit the captured computers.
     # Leave blank to capture all computers.
     [string]$ComputerFilter = "",
+    # Optional BES Computer Group name. When set, the capture is limited to that group's members.
+    # The name is validated at the console. Blank means no group filter.
+    [string]$ComputerGroup = "",
     [switch]$IgnoreCertificateErrors,
     [switch]$Quiet
 )
+
+# Validate $ComputerGroup defensively. The console rejects these already.
+if ($null -eq $ComputerGroup) { $ComputerGroup = "" }
+$ComputerGroup = ([string]$ComputerGroup).Trim()
+if ($ComputerGroup.Length -gt 255) { throw "ComputerGroup exceeds 255 characters." }
+if ($ComputerGroup -match '["<>\r\n]') { throw "ComputerGroup contains a character that cannot be passed to the action." }
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -360,8 +369,33 @@ function InvokeBigFixQueryRaw($Relevance, $Purpose = "BigFix API query") {
 }
 
 function ComputerSetRelevance($Filter) {
-    if ([string]::IsNullOrWhiteSpace($Filter)) { return "set of BES computers" }
+    $hasFilter = -not [string]::IsNullOrWhiteSpace($Filter)
+    $hasGroup  = -not [string]::IsNullOrWhiteSpace($ComputerGroup)
+    if (-not $hasFilter -and -not $hasGroup) { return "set of BES computers" }
+    if ($hasGroup -and -not $hasFilter) {
+        # BigFix relevance string literals escape an embedded double quote as a doubled quote.
+        $esc = $ComputerGroup -replace '"', '""'
+        return "set of members of bes computer groups whose (name of it as lowercase = `"$esc`" as lowercase)"
+    }
+    if ($hasGroup -and $hasFilter) {
+        # $ComputerFilter is currently unused in production (always blank). Combined scope is not supported yet.
+        throw "ComputerGroup and ComputerFilter together are not supported."
+    }
     "set of BES computers whose ($Filter)"
+}
+
+function LogCollectionScope {
+    # One scope line. The Report Builder parses this prefix; keep the shape stable.
+    $total = "unknown"
+    try { $total = @(InvokeBigFixQuery "number of bes computers")[0] } catch { }
+    if ([string]::IsNullOrWhiteSpace($ComputerGroup)) {
+        Log "Scope: group=""""; in_scope=$total; total=$total"
+        return
+    }
+    $esc = $ComputerGroup -replace '"', '""'
+    $inScope = "unknown"
+    try { $inScope = @(InvokeBigFixQuery "number of members of bes computer groups whose (name of it as lowercase = `"$esc`" as lowercase)")[0] } catch { }
+    Log "Scope: group=""$ComputerGroup""; in_scope=$inScope; total=$total"
 }
 
 # Build batches from reported computer IDs.
@@ -550,6 +584,7 @@ if ($capturing.Count) {
     $LoopTemplate = $LoopTemplate.Replace($AnalysisNameFilter, $analysisFilter)
     $UdpTemplate = $UdpTemplate.Replace($AnalysisNameFilter, $analysisFilter)
     $Top10Template = $Top10Template.Replace($AnalysisNameFilter, $analysisFilter)
+    LogCollectionScope
 }
 
 if (-not [string]::IsNullOrWhiteSpace($CaptureLoopXml)) {

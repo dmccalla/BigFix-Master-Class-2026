@@ -212,6 +212,20 @@ class LoopOffenderSummary:
 
 
 @dataclass
+class CollectionScope:
+    # Scope of a Collect Data for Client Performance Analysis capture.
+    # group is the BES Computer Group the operator selected. Empty means no filter.
+    # in_scope and total are strings because the capture log may hold "unknown" when a query failed.
+    group: str
+    in_scope: str
+    total: str
+
+    @property
+    def is_filtered(self) -> bool:
+        return bool(self.group)
+
+
+@dataclass
 class UdpNotificationSummary:
     source_file: Path
     total_devices: int
@@ -956,6 +970,39 @@ def _is_loop_evaluation_times_file(path: Path) -> bool:
     return any(
         parse_evaluation_time_line(line.rstrip("\r\n")) is not None for line in lines
     )
+
+
+_SCOPE_LINE_RE = re.compile(
+    r'Scope:\s*group="([^"]*)";\s*in_scope=(\d+|unknown);\s*total=(\d+|unknown)\b'
+)
+
+
+def discover_collection_scope(
+    input_file: Path, data_root: Path | None = None
+) -> CollectionScope | None:
+    """Parse the one-line Scope: marker from top10_script_execution.log.
+
+    The Collect Data for Client Performance Analysis task writes this line
+    through LogCollectionScope on every capture, whether or not a computer
+    group was selected. When no log is found or no Scope line is present,
+    returns None and the report omits the scope note.
+    """
+    for folder in _loop_context_search_dirs(input_file, data_root):
+        candidate = folder / "top10_script_execution.log"
+        if not candidate.is_file():
+            continue
+        try:
+            text = candidate.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        match = _SCOPE_LINE_RE.search(text)
+        if match:
+            return CollectionScope(
+                group=match.group(1),
+                in_scope=match.group(2),
+                total=match.group(3),
+            )
+    return None
 
 
 def discover_loop_offenders_file(
@@ -5104,6 +5151,7 @@ def generate_word(
     total_evaluation_count: int = 0,
     *,
     all_loop_offenders: list[LoopOffenderSummary] | None = None,
+    collection_scope: CollectionScope | None = None,
 ) -> None:
     if Document is None:
         raise RuntimeError(
@@ -5146,6 +5194,26 @@ def generate_word(
             "Report has no Top 10 Most Expensive Evaluations section."
         )
     document.add_paragraph(title)
+
+    # Scoped capture note: when the operator selected a computer group in the
+    # Collect Data task, the standalone writes a Scope: line to the capture log.
+    # discover_collection_scope reads that line; when present and non-empty, we
+    # tell the reader the capture did not cover the whole deployment.
+    if collection_scope is not None and collection_scope.is_filtered:
+        in_scope_text = (
+            f"{int(collection_scope.in_scope):,}"
+            if collection_scope.in_scope.isdigit()
+            else collection_scope.in_scope
+        )
+        total_text = (
+            f"{int(collection_scope.total):,}"
+            if collection_scope.total.isdigit()
+            else collection_scope.total
+        )
+        document.add_paragraph(
+            f'This collection was scoped to the computer group "{collection_scope.group}". '
+            f"It covers {in_scope_text} of {total_text} computers in the deployment."
+        )
 
     # Keep the executive-style PNG first so injected reports and slide decks lead
     # with the visual summary before the supporting detail tables.
@@ -5637,6 +5705,13 @@ def main() -> int:
         else:
             top_offenders_file = discover_loop_offenders_file(input_file)
 
+        collection_scope = discover_collection_scope(input_file)
+        if collection_scope is not None and collection_scope.is_filtered:
+            log.detail(
+                f'Collection scoped to computer group "{collection_scope.group}" '
+                f"({collection_scope.in_scope} of {collection_scope.total} computers)"
+            )
+
         if args.udp_notifications_file:
             udp_notifications_file = shared_resolve_existing_file(
                 args.udp_notifications_file,
@@ -5947,6 +6022,7 @@ def main() -> int:
                 include_automated_findings=args.include_automated_findings,
                 companion_workbook_name=args.companion_workbook_name or excel_output.name,
                 total_evaluation_count=len(all_loop_offenders),
+                collection_scope=collection_scope,
             )
 
         log.ok("Client performance analysis built")

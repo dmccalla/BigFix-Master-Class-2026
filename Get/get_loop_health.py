@@ -4389,6 +4389,14 @@ def generate_png(
         ],
         "context": context_strip_tiles(metrics, loop_offenders, udp_summary),
     }
+    # The Mini Report itself does not raise findings (per 01-01-2027). The
+    # graphic's Findings raised section prints this informational note in place
+    # of the usual findings list.
+    data["findingsNote"] = (
+        "This is an informational report. It shows observed values and "
+        "per-row status labels. It does not raise findings. Findings live in "
+        "the full Health Check report."
+    )
     html_charts.render_chart("loop", data, png_output)
 
 
@@ -5301,14 +5309,9 @@ def generate_word(
         )
     document.add_paragraph(title)
 
-    # Informational report, per 01-01-2027 decision. The mini report shows
-    # observed values and per-row status labels. Findings are raised in the
-    # full Health Check report, not here.
-    document.add_paragraph(
-        "This is an informational report. It shows observed values and "
-        "per-row status labels. It does not raise findings. Findings live "
-        "in the full Health Check report."
-    )
+    # The informational-report note lives inside the graphic now (01-01-2027).
+    # See the findingsNote key set on the chart data, which the Findings raised
+    # section of the infographic prints in place of "None raised."
 
     # Scoped capture note. When the operator selected a computer group in the
     # Collect Data task, the standalone writes collection-scope.json next to
@@ -5401,18 +5404,13 @@ def generate_word(
         client_heading(
             "Top 10 Most Expensive Evaluations", "Top 10 Most Expensive Evaluations", 4
         )
+        # Short lead before the table: what the rows are and how they rank.
+        # Matches the Evaluation Frequency pattern (lead + table + follow-up).
         keep_with_next(
             document.add_paragraph(
-                top10_kind_sentence(loop_offenders)
-                + " These are the slowest evaluations each device reported. "
-                + top10_ranking_sentences(loop_offenders)
-                + " Each site-evaluation row shows one external site's share "
-                "of the clients' Top 10 slowest evaluations. If fewer than "
-                "10 rows appear, the clients' Top 10 slots concentrated in "
-                "fewer distinct external sites. Occurrences is the number "
-                "of Top 10 slots that row filled across the reporting "
-                "devices. "
-                + top10_interval_sentences(property_intervals)
+                f"{top10_kind_sentence(loop_offenders)} "
+                "These are the slowest evaluations each device reported. "
+                f"{top10_ranking_sentences(loop_offenders)}"
             )
         )
         build_word_table(
@@ -5435,6 +5433,19 @@ def generate_word(
                 for item in loop_offenders
             ],
         )
+        # Follow-up notes, one idea per paragraph. Readers skim these.
+        document.add_paragraph(
+            "Occurrences is the number of Top 10 slots that row filled "
+            "across the reporting devices."
+        )
+        if any(offender_kind(item.result) == 0 for item in loop_offenders):
+            document.add_paragraph(
+                "Each site-evaluation row shows one external site's share "
+                "of the clients' Top 10 slowest evaluations. If fewer than "
+                "10 rows appear, the clients' Top 10 slots concentrated in "
+                "fewer distinct external sites."
+            )
+        document.add_paragraph(top10_interval_sentences(property_intervals))
         if total_evaluation_count > len(loop_offenders):
             add_note_paragraph(
                 document,

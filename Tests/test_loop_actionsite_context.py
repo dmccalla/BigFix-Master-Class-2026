@@ -147,9 +147,9 @@ def test_loop_word_explains_the_score_before_loop_health(
 def test_mini_report_is_informational_with_no_findings_section(
     tmp_path: Path,
 ) -> None:
-    # 01-01-2027: Mini Report no longer raises findings; it opens with a
-    # one-line informational note and never renders a Findings heading or
-    # a Finding ID table.
+    # 01-01-2027: Mini Report no longer raises findings, renders no Findings
+    # heading and never writes a Finding ID table. The informational note sits
+    # inside the infographic's Findings raised section, not as body prose.
     warning_metrics = _sample_loop_metrics()
     warning_metrics.overall_status = "WARNING"
     word_output = tmp_path / "warning-loop.docx"
@@ -168,13 +168,33 @@ def test_mini_report_is_informational_with_no_findings_section(
         if p.style.name.startswith("Heading")
     ]
 
-    assert (
-        "This is an informational report. It shows observed values and "
-        "per-row status labels. It does not raise findings. Findings live "
-        "in the full Health Check report."
-    ) in paragraphs
+    assert not any(
+        "This is an informational report" in paragraph for paragraph in paragraphs
+    )
+    assert not any(
+        "Standalone module excerpt" in paragraph for paragraph in paragraphs
+    )
     assert "Findings" not in headings
     assert not any(t.cell(0, 0).text == "Finding ID" for t in doc.tables)
+
+
+def test_loop_chart_data_carries_the_mini_report_informational_note(
+    monkeypatch, tmp_path: Path
+) -> None:
+    # 01-01-2027: the informational note belongs inside the infographic so the
+    # graphic stays on page one. Verify it reaches the chart renderer.
+    captured: dict = {}
+
+    def capture_chart(kind, data, output):
+        captured.update({"data": data})
+
+    monkeypatch.setattr("Lib.Design.html_charts.render_chart", capture_chart)
+
+    loop.generate_png(_sample_loop_metrics(), tmp_path / "loop.png")
+
+    note = captured["data"].get("findingsNote", "")
+    assert "informational report" in note
+    assert "full Health Check report" in note
 
 
 def test_parse_actionsite_pressure_from_deployment_logs(tmp_path: Path) -> None:

@@ -4346,11 +4346,6 @@ def generate_png(
     if metrics.report_span_text.endswith(("day", "days")):
         meta += f" &middot; {metrics.report_span_text} collection"
 
-    reasons = loop_finding_reasons(metrics, property_intervals)
-    findings: list[dict[str, str]] = (
-        [{"id": LOOP_FINDING_ID, "text": loop_finding_text(reasons)}] if reasons else []
-    )
-
     peak_offender = _slowest_timed_offender(loop_offenders)
     if peak_offender is not None:
         slow_value = format_loop_offender_strip_seconds(
@@ -4366,8 +4361,6 @@ def generate_png(
     data = {
         "title": "Client Performance",
         "meta": meta,
-        "findingsLine": loop_findings_line(reasons),
-        "findings": findings,
         "score": metrics.environment_score,
         "scoreColor": score_level.mark,
         "status": {"cls": status_class, "label": score_level.word},
@@ -5050,7 +5043,6 @@ def client_loop_infographic_key_rows(
         if peak_offender is not None
         else "Not available"
     )
-    raised = bool(loop_finding_reasons(metrics, property_intervals))
     h_min = f"{metrics.healthy_threshold_seconds / 60:g}"
     g_min = f"{metrics.good_threshold_seconds / 60:g}"
     c_min = f"{metrics.critical_threshold_seconds / 60:g}"
@@ -5115,13 +5107,6 @@ def client_loop_infographic_key_rows(
             "Relay with most UDP issues",
             relay_name,
             "Relay with the most devices that receive no UDP notifications.",
-        ],
-        [
-            "Findings raised",
-            LOOP_FINDING_ID if raised else "None raised",
-            "CLT-01 is raised for any of three reasons. The health score is "
-            "below 90. A property is set to every report or to under 15 "
-            "minutes. More than 5% of devices have no usable loop data.",
         ],
     ]
 
@@ -5268,7 +5253,6 @@ def generate_word(
     property_intervals: PropertyIntervalSummary | None = None,
     minimum_analysis_interval: list[MinimumAnalysisInterval] | None = None,
     stamp: str = "",
-    include_automated_findings: bool = False,
     companion_workbook_name: str = "",
     total_evaluation_count: int = 0,
     *,
@@ -5317,6 +5301,15 @@ def generate_word(
         )
     document.add_paragraph(title)
 
+    # Informational report, per 01-01-2027 decision. The mini report shows
+    # observed values and per-row status labels. Findings are raised in the
+    # full Health Check report, not here.
+    document.add_paragraph(
+        "This is an informational report. It shows observed values and "
+        "per-row status labels. It does not raise findings. Findings live "
+        "in the full Health Check report."
+    )
+
     # Scoped capture note. When the operator selected a computer group in the
     # Collect Data task, the standalone writes collection-scope.json next to
     # the capture. discover_collection_scope reads that sidecar (falling back
@@ -5358,27 +5351,6 @@ def generate_word(
             property_intervals,
         ),
     )
-
-    if include_automated_findings:
-        reasons = loop_finding_reasons(metrics, property_intervals)
-        if reasons:
-            client_heading("Findings", "Findings", 3)
-            table = build_word_table(
-                document, ["Finding ID", "Finding"], [[LOOP_FINDING_ID, ""]]
-            )
-            context_xml = report_tables.finding_context_xml(
-                f"{loop_finding_impact(reasons)}.",
-                [f"{r.text}. See {r.section}." for r in reasons],
-                [],
-            )
-            cell = table.cell(1, 1)._tc
-            cell.clear_content()
-            cell.extend(
-                parse_xml(
-                    f'<w:tc xmlns:w="{report_tables.W_NS}" xml:space="preserve">'
-                    f"{context_xml}</w:tc>"
-                )
-            )
 
     client_heading("Loop Health", "Loop Health", 3)
     keep_with_next(
@@ -5434,9 +5406,12 @@ def generate_word(
                 top10_kind_sentence(loop_offenders)
                 + " These are the slowest evaluations each device reported. "
                 + top10_ranking_sentences(loop_offenders)
-                + " Occurrences is how many times an evaluation appeared in "
-                "a device's Top 10. A device lists fewer than 10 rows when its "
-                "last evaluation cycle covered fewer items. "
+                + " Each site-evaluation row shows one external site's share "
+                "of the clients' Top 10 slowest evaluations. If fewer than "
+                "10 rows appear, the clients' Top 10 slots concentrated in "
+                "fewer distinct external sites. Occurrences is the number "
+                "of Top 10 slots that row filled across the reporting "
+                "devices. "
                 + top10_interval_sentences(property_intervals)
             )
         )
@@ -5778,11 +5753,6 @@ def main() -> int:
     )
     parser.add_argument(
         "--skip-word", action="store_true", help="Skip Word document generation"
-    )
-    parser.add_argument(
-        "--include-automated-findings",
-        action="store_true",
-        help="Include the findings table in the Mini Report Word document.",
     )
     parser.add_argument("--companion-workbook-name", default="", help=argparse.SUPPRESS)
     add_stamp_arguments(parser)
@@ -6133,7 +6103,6 @@ def main() -> int:
                 property_intervals=property_intervals,
                 minimum_analysis_interval=minimum_analysis_interval,
                 stamp=stamp,
-                include_automated_findings=args.include_automated_findings,
                 companion_workbook_name=args.companion_workbook_name or excel_output.name,
                 total_evaluation_count=len(all_loop_offenders),
                 collection_scope=collection_scope,

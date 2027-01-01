@@ -64,7 +64,7 @@ def _sample_loop_metrics() -> loop.ReportMetrics:
     )
 
 
-def test_loop_chart_names_the_source_id_for_its_raised_finding(
+def test_loop_chart_status_uses_needs_attention_when_below_healthy(
     monkeypatch, tmp_path: Path
 ) -> None:
     metrics = _sample_loop_metrics()
@@ -86,12 +86,10 @@ def test_loop_chart_names_the_source_id_for_its_raised_finding(
         "cls": "st-attention",
         "label": "Needs Attention",
     }
-    assert captured["data"]["findings"] == [
-        {
-            "id": "CLT-01",
-            "text": "High. The client loop health score is below 90.",
-        }
-    ]
+    # Mini Report is informational, per 01-01-2027: no findings payload
+    # on the chart data dict.
+    assert "findings" not in captured["data"]
+    assert "findingsLine" not in captured["data"]
 
 
 def test_loop_workbook_uses_the_overall_score_label(tmp_path: Path) -> None:
@@ -146,9 +144,12 @@ def test_loop_word_explains_the_score_before_loop_health(
     )
 
 
-def test_loop_mini_report_includes_only_raised_automated_findings(
+def test_mini_report_is_informational_with_no_findings_section(
     tmp_path: Path,
 ) -> None:
+    # 01-01-2027: Mini Report no longer raises findings; it opens with a
+    # one-line informational note and never renders a Findings heading or
+    # a Finding ID table.
     warning_metrics = _sample_loop_metrics()
     warning_metrics.overall_status = "WARNING"
     word_output = tmp_path / "warning-loop.docx"
@@ -157,42 +158,23 @@ def test_loop_mini_report_includes_only_raised_automated_findings(
         warning_metrics,
         _write_png(tmp_path / "warning-loop.png"),
         word_output,
-        include_automated_findings=True,
     )
 
     doc = Document(str(word_output))
+    paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
     headings = [
-        paragraph.text
-        for paragraph in doc.paragraphs
-        if paragraph.style.name.startswith("Heading")
-    ]
-    findings_table = next(
-        table for table in doc.tables if table.cell(0, 0).text == "Finding ID"
-    )
-
-    assert headings.index("Findings") < headings.index("Loop Health")
-    assert [cell.text for cell in findings_table.rows[0].cells] == [
-        "Finding ID",
-        "Finding",
-    ]
-    assert [cell.text for cell in findings_table.rows[1].cells] == [
-        "CLT-01",
-        "High.\nThe client loop health score is below 90. See Loop Health.",
+        p.text
+        for p in doc.paragraphs
+        if p.style.name.startswith("Heading")
     ]
 
-    healthy_output = tmp_path / "healthy-loop.docx"
-    loop.generate_word(
-        _sample_loop_metrics(),
-        _write_png(tmp_path / "healthy-loop.png"),
-        healthy_output,
-        include_automated_findings=True,
-    )
-    healthy_headings = [
-        paragraph.text
-        for paragraph in Document(str(healthy_output)).paragraphs
-        if paragraph.style.name.startswith("Heading")
-    ]
-    assert "Findings" not in healthy_headings
+    assert (
+        "This is an informational report. It shows observed values and "
+        "per-row status labels. It does not raise findings. Findings live "
+        "in the full Health Check report."
+    ) in paragraphs
+    assert "Findings" not in headings
+    assert not any(t.cell(0, 0).text == "Finding ID" for t in doc.tables)
 
 
 def test_parse_actionsite_pressure_from_deployment_logs(tmp_path: Path) -> None:
@@ -551,7 +533,6 @@ def test_infographic_key_uses_infographic_values() -> None:
         "Devices reporting",
         "No UDP pings received",
         "Relay with most UDP issues",
-        "Findings raised",
     ]
     values = {row[0]: row[1] for row in rows}
     assert values["Health score"] == "95 / 100"
@@ -563,7 +544,6 @@ def test_infographic_key_uses_infographic_values() -> None:
     assert values["Devices reporting"] == "10 / 10"
     assert values["No UDP pings received"] == "2 / 4"
     assert values["Relay with most UDP issues"] == "2 / 3 on relay-a"
-    assert values["Findings raised"] == "None raised"
 
 
 def test_slowest_evaluation_uses_the_peak_even_when_outside_the_report_rows(
@@ -636,19 +616,18 @@ def test_slowest_evaluation_uses_only_recorded_maxima() -> None:
     assert values["Slowest evaluation"] == "0.0 s"
 
 
-def test_infographic_key_names_clt_01_when_loop_health_is_low() -> None:
+def test_infographic_key_keeps_observation_rows_when_loop_health_is_low() -> None:
+    # 01-01-2027: the Findings raised row was removed with the Mini Report
+    # strip. The observation rows remain and keep their values.
     metrics = _sample_loop_metrics()
     metrics.overall_status = "WARNING"
 
     rows = loop.client_loop_infographic_key_rows(metrics)
 
-    assert rows[-1][1] == "CLT-01"
-    assert dict((row[0], row[1]) for row in rows)["Slowest evaluation"] == (
-        "Not available"
-    )
-    assert dict((row[0], row[1]) for row in rows)["No UDP pings received"] == (
-        "Not collected"
-    )
+    values = {row[0]: row[1] for row in rows}
+    assert "Findings raised" not in values
+    assert values["Slowest evaluation"] == "Not available"
+    assert values["No UDP pings received"] == "Not collected"
 
 
 def test_loop_word_keeps_the_key_after_the_score_explanation(

@@ -273,13 +273,12 @@ def test_word_report_places_evaluation_frequency_inside_loop_cost(
         actionsite_pressure=pressure,
         loop_offenders=offenders,
         property_intervals=summary,
-        include_automated_findings=True,
     )
 
     doc = Document(str(word_output))
     headings = [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]
+    # Mini Report is informational, per 01-01-2027: no Findings heading.
     order = [
-        "Findings",
         "Loop Health",
         "Loop Cost",
         "Top 10 Most Expensive Evaluations",
@@ -287,17 +286,10 @@ def test_word_report_places_evaluation_frequency_inside_loop_cost(
         "Contributing Factors",
     ]
     assert "Cost of Repeated Evaluations" not in headings
+    assert "Findings" not in headings
     assert [h for h in headings if h in order] == order
 
-    findings = next(t for t in doc.tables if t.cell(0, 0).text == "Finding ID")
-    assert findings.cell(1, 0).text == "CLT-01"
-    context = findings.cell(1, 1).paragraphs
-    assert [paragraph.text for paragraph in context] == [
-        "Medium.",
-        "4 properties are set to every report or to under 15 minutes. "
-        "See Evaluation Frequency.",
-    ]
-    assert context[0].runs[0].bold
+    assert not any(t.cell(0, 0).text == "Finding ID" for t in doc.tables)
     assert not any(t.cell(0, 0).text == "Property" for t in doc.tables)
     paragraphs = [p.text for p in doc.paragraphs]
     assert not any("could not be read" in p for p in paragraphs)
@@ -310,9 +302,7 @@ def test_word_report_omits_evaluation_frequency_without_the_data(
     png = tmp_path / "loop.png"
     png.write_bytes(PNG_1X1)
 
-    loop.generate_word(
-        _healthy_metrics(), png, word_output, include_automated_findings=True
-    )
+    loop.generate_word(_healthy_metrics(), png, word_output)
 
     headings = [
         p.text
@@ -363,9 +353,12 @@ def test_findings_line_counts_reasons_of_the_one_finding(tmp_path: Path) -> None
     assert loop.loop_findings_line([]) == ""
 
 
-def test_infographic_lists_one_clt01_and_names_no_data_as_critical(
+def test_infographic_carries_no_findings_payload_when_loop_is_below_healthy(
     monkeypatch, tmp_path: Path
 ) -> None:
+    # 01-01-2027: Mini Report is informational. No findings/findingsLine
+    # keys on the chart data dict. The legend still splits Critical into
+    # "over 60 min" and "no usable data".
     _write_log(tmp_path)
     summary = loop.parse_property_intervals(tmp_path)
     metrics = _healthy_metrics()
@@ -380,14 +373,8 @@ def test_infographic_lists_one_clt01_and_names_no_data_as_critical(
     loop.generate_png(metrics, tmp_path / "loop.png", property_intervals=summary)
 
     data = captured["data"]
-    assert data["findings"] == [
-        {
-            "id": "CLT-01",
-            "text": "High. The client loop health score is below 90. "
-            "4 properties are set to every report or to under 15 minutes.",
-        }
-    ]
-    assert data["findingsLine"] == "Raises 1 High finding (2 reasons)"
+    assert "findings" not in data
+    assert "findingsLine" not in data
     labels = [item["label"] for item in data["legend"]]
     assert labels[-2:] == ["Critical over 60 min", "Critical no usable data"]
     assert data["legend"][-1]["hatch"] is True
@@ -407,7 +394,6 @@ def test_word_report_uses_the_approved_sentences(tmp_path: Path) -> None:
         word_output,
         loop_offenders=offenders,
         property_intervals=summary,
-        include_automated_findings=True,
     )
 
     doc = Document(str(word_output))
@@ -419,5 +405,5 @@ def test_word_report_uses_the_approved_sentences(tmp_path: Path) -> None:
     )
     assert f"{APP_PROPERTY} (analysis: {APP_ANALYSIS})" in descriptions
     assert "Counted in CLT-01:" in descriptions
-    findings = next(t for t in doc.tables if t.cell(0, 0).text == "Finding ID")
-    assert findings.rows[1].cells[0].text == "CLT-01"
+    # Mini Report is informational, per 01-01-2027: no Finding ID table.
+    assert not any(t.cell(0, 0).text == "Finding ID" for t in doc.tables)

@@ -108,7 +108,12 @@ def test_template_does_not_turn_partial_reporting_red_by_itself() -> None:
     assert "#C2410C" not in branch
 
 
-def test_infographic_lists_missing_data_under_clt01(monkeypatch, tmp_path: Path) -> None:
+def test_infographic_carries_no_findings_payload_when_missing_data_is_high(
+    monkeypatch, tmp_path: Path
+) -> None:
+    # 01-01-2027: Mini Report is informational. The chart data dict no
+    # longer carries findings/findingsLine keys. The Reporting tile still
+    # turns red when more than 5% of devices have no usable loop data.
     captured: dict = {}
 
     def capture_chart(kind, data, output):
@@ -118,17 +123,14 @@ def test_infographic_lists_missing_data_under_clt01(monkeypatch, tmp_path: Path)
     loop.generate_png(_metrics(94, 6), tmp_path / "loop.png")
 
     data = captured["data"]
-    assert data["findings"] == [
-        {
-            "id": "CLT-01",
-            "text": "Medium. 6 of 100 devices (6.0%) have no usable loop data.",
-        }
-    ]
-    assert data["findingsLine"] == "Raises 1 Medium finding"
+    assert "findings" not in data
+    assert "findingsLine" not in data
     assert data["context"][0]["color"] == "#C2410C"
 
 
-def test_no_finding_below_the_limit(monkeypatch, tmp_path: Path) -> None:
+def test_infographic_carries_no_findings_payload_below_the_limit(
+    monkeypatch, tmp_path: Path
+) -> None:
     captured: dict = {}
 
     def capture_chart(kind, data, output):
@@ -137,33 +139,31 @@ def test_no_finding_below_the_limit(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr("Lib.Design.html_charts.render_chart", capture_chart)
     loop.generate_png(_metrics(2477, 60), tmp_path / "loop.png")
 
-    assert captured["data"]["findings"] == []
+    assert "findings" not in captured["data"]
+    assert "findingsLine" not in captured["data"]
     assert "color" not in captured["data"]["context"][0]
 
 
-def test_word_report_lists_every_reason_in_one_row(tmp_path: Path) -> None:
+def test_word_report_keeps_loop_sentences_without_a_findings_table(
+    tmp_path: Path,
+) -> None:
+    # 01-01-2027: the Mini Report no longer has a Finding ID table. The
+    # Loop Health sentences below still appear in order.
     word_output = tmp_path / "loop.docx"
     png = tmp_path / "loop.png"
     png.write_bytes(PNG_1X1)
     metrics = _metrics(94, 6)
     metrics.overall_status = "WARNING"
 
-    loop.generate_word(metrics, png, word_output, include_automated_findings=True)
+    loop.generate_word(metrics, png, word_output)
 
     doc = Document(str(word_output))
-    findings = next(t for t in doc.tables if t.cell(0, 0).text == "Finding ID")
-    assert len(findings.rows) == 2
-    assert [c.text for c in findings.rows[1].cells] == [
-        "CLT-01",
-        "High.\n"
-        "The client loop health score is below 90. See Loop Health.\n"
-        "6 of 100 devices (6.0%) have no usable loop data. See Loop Health.",
-    ]
+    assert not any(t.cell(0, 0).text == "Finding ID" for t in doc.tables)
     assert any(t.cell(0, 0).text == "Infographic tile" for t in doc.tables)
     headings = [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]
     assert "Reporting Issues" not in headings
+    assert "Findings" not in headings
     assert not any(r.cells[0].text == "Not Reported" for t in doc.tables for r in t.rows)
-    # The CP-12 sentence follows the slowest-device sentence under Loop Health.
     paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
     slowest = next(
         i for i, p in enumerate(paragraphs) if p.startswith("The slowest device averages")

@@ -109,7 +109,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
     <li>The task retrieves Client results through the BigFix API in groups of up to 1,000 computers.</li><li>Collection adds server load and <strong>can take considerable time in large deployments.</strong></li>
       </ul>
     </div>
-<div class="block"><h2>Collection options</h2><div class="body"><h3>Connection settings</h3><p>BigFix passes your API username and password as secure parameters.</p><table class="fields" role="presentation" cellspacing="0"><tr><td width="50%"><div class="entry"><label for="rootServerName">Root Server hostname</label><div class="host"><INPUT disabled id=rootServerName class=hc-in maxLength=253> <button type="button" id="rootServerEdit" class="edit" onclick="var e=document.getElementById('rootServerName');e.disabled=false;e.style.backgroundColor='#ffffff';e.style.color='#000032';e.focus();this.style.display='none';">Edit</button></div></div><p>If the hostname is incorrect, select <strong>Edit</strong> and enter the name used for API access.</p></td><td width="50%"><div class="entry"><label for="apiUserName">API username</label><INPUT id=apiUserName class=hc-in></div></td></tr></table><table class="fields" role="presentation" cellspacing="0"><tr><td width="50%"><div class="entry"><label for="apiPassword">API password</label><INPUT id=apiPassword class=hc-in type=password></div></td><td width="50%"><div class="entry"><label for="apiPasswordConfirm">Confirm password</label><INPUT id=apiPasswordConfirm class=hc-in type=password></div></td></tr></table></div></div>
+<div class="block"><h2>Collection options</h2><div class="body"><h3>Connection settings</h3><p>BigFix passes your API username and password as secure parameters.</p><table class="fields" role="presentation" cellspacing="0"><tr><td width="50%"><div class="entry"><label for="rootServerName">Root Server hostname</label><div class="host"><INPUT disabled id=rootServerName class=hc-in maxLength=253> <button type="button" id="rootServerEdit" class="edit" onclick="var e=document.getElementById('rootServerName');e.disabled=false;e.style.backgroundColor='#ffffff';e.style.color='#000032';e.focus();this.style.display='none';">Edit</button></div></div><p>If the hostname is incorrect, select <strong>Edit</strong> and enter the name used for API access.</p></td><td width="50%"><div class="entry"><label for="apiUserName">API username</label><INPUT id=apiUserName class=hc-in></div></td></tr></table><table class="fields" role="presentation" cellspacing="0"><tr><td width="50%"><div class="entry"><label for="apiPassword">API password</label><INPUT id=apiPassword class=hc-in type=password></div></td><td width="50%"><div class="entry"><label for="apiPasswordConfirm">Confirm password</label><INPUT id=apiPasswordConfirm class=hc-in type=password></div></td></tr></table><h3>Collection scope</h3><p>Leave the default to collect from every computer in the deployment. Select a computer group to limit the collection to its members. The report notes when the scope is limited.</p><table class="fields" role="presentation" cellspacing="0"><tr><td width="100%"><div class="entry"><label for="computerGroup">Computer group (optional)</label><select id="computerGroup" class="hc-in" maxLength="255"><option value="">All computers (no filter)</option></select></div></td></tr></table></div></div>
 <div class="block toggle"><button type="button" aria-controls="resHelp" aria-expanded="false" onclick="var e=document.getElementById('resHelp');var open=e.style.display=='none';e.style.display=open?'block':'none';this.setAttribute('aria-expanded',open?'true':'false');this.innerHTML=(open?'[-] ':'[+] ')+'Results and troubleshooting';">[+] Results and troubleshooting</button><div class="help" id="resHelp" style="display:none">
         <h3>Where to find the files</h3>
         <ul>
@@ -140,6 +140,9 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <p class="version next"><strong>1.0</strong>Initial version.</p></div></div></div>
 <script>
 (function(){var v='';try{v=EvaluateRelevance('host name of root server');}catch(e){}if(!(v&&v.indexOf(' ')===-1&&v.indexOf('<')===-1&&v!=='False')){try{v=EvaluateRelevance('name of bes computer whose (root server flag of it = true)');}catch(e2){v='';}}if(v&&v.indexOf(' ')===-1&&v.indexOf('<')===-1&&v!=='False'){var el=document.getElementById('rootServerName');if(el){el.value=v;}}})();
+// Populate the computer group picker from the deployment's visible BES computer groups.
+// The separator token is unlikely to appear in a real group name; if it ever does, that group will not load and the operator can still choose "All computers".
+(function(){var sel=document.getElementById('computerGroup');if(!sel){return;}var raw='';try{raw=EvaluateRelevance('concatenation "|~|GRPSEP|~|" of (((id of it as string) & "|~|NAMESEP|~|" & name of it) of bes computer groups)');}catch(e){return;}if(!raw||raw==='False'){return;}var entries=raw.split('|~|GRPSEP|~|');var pairs=[];for(var i=0;i<entries.length;i++){var parts=entries[i].split('|~|NAMESEP|~|');if(parts.length!==2){continue;}var id=parts[0];var nm=parts[1];if(!/^[1-9]\d{0,17}$/.test(id)){continue;}if(!nm||nm.length>255){continue;}if(/["<>\r\n]/.test(nm)){continue;}pairs.push({id:id,name:nm});}pairs.sort(function(a,b){return a.name.toLowerCase().localeCompare(b.name.toLowerCase());});for(var j=0;j<pairs.length;j++){var opt=document.createElement('option');sel.appendChild(opt);opt.value=pairs[j].id;opt.text=pairs[j].name;}})();
 document.body.ontakeaction = function(event) {
     // Warn if an earlier stage is still active (Day 1 collection, the Day 2 capture, or Day 3 logging).
     // A pending disable action means an earlier stage is still logging.
@@ -170,6 +173,18 @@ document.body.ontakeaction = function(event) {
     if (_rsIp) { _rsOk = true; for (var _ri = 1; _ri <= 4; _ri++) { if (parseInt(_rsIp[_ri], 10) > 255) { _rsOk = false; } } }
     else if (/^[A-Za-z0-9._-]+$/.test(rootServerName) && /[A-Za-z]/.test(rootServerName)) { _rsOk = true; }
     if (!_rsOk) { alert("Check the Root Server hostname or IPv4 address."); return false; }
+
+    // Optional computer group: blank means no filter; a value must match one the populate script loaded from BigFix.
+    var _cgEl = document.getElementById("computerGroup");
+    var _cgOpt = (_cgEl && _cgEl.selectedIndex >= 0) ? _cgEl.options[_cgEl.selectedIndex] : null;
+    var computerGroupId = _cgOpt ? (_cgOpt.value || "") : "";
+    var computerGroup = _cgOpt ? (_cgOpt.text || "") : "";
+    // The "All computers" entry has no ID; treat it as an unfiltered capture.
+    if (computerGroupId === "") { computerGroup = ""; }
+    computerGroup = computerGroup.replace(/^\s+|\s+$/g, "");
+    if (computerGroupId !== "" && !/^[1-9]\d{0,17}$/.test(computerGroupId)) { alert("The selected computer group ID is not a valid BigFix group ID. Refresh the form and try again."); return false; }
+    if (computerGroup.length > 255) { alert("Computer group name exceeds 255 characters. Select another group or leave the selection blank."); return false; }
+    if (/["<>\r\n]/.test(computerGroup)) { alert("Computer group name contains a character that cannot be passed to the action. Select another group or leave the selection blank."); return false; }
 
 var isHCAnalysisActive = EvaluateRelevance( 'exists fixlets whose (analysis flag of it and name of it = "BES Health Checks Analysis" and active flag of best activation of it) of bes sites whose (name of it = "BES Support")' );
 var isBCVAnalysisActive = EvaluateRelevance( 'exists fixlets whose (analysis flag of it and name of it = "BES Component Versions" and active flag of best activation of it) of bes sites whose (name of it = "BES Support")' );
@@ -202,7 +217,7 @@ if (apiUsername == null || apiUsername == "")  {
 
 else
 
-    {TakeSecureFixletAction( Relevance('id of current fixlet'), Relevance('id of current bes site'), "Action1", { rootServerName: rootServerName, generateLogFiles: generateLogFiles }, { apiUsername: apiUsername , apiPassword: apiPassword } );}
+    {TakeSecureFixletAction( Relevance('id of current fixlet'), Relevance('id of current bes site'), "Action1", { rootServerName: rootServerName, generateLogFiles: generateLogFiles, computerGroup: computerGroup, computerGroupId: computerGroupId }, { apiUsername: apiUsername , apiPassword: apiPassword } );}
     return false;
 }
 </script>
@@ -351,9 +366,34 @@ param(
     # Optional relevance to limit the captured computers.
     # Leave blank to capture all computers.
     [string]$ComputerFilter = "",
+    # Optional BES Computer Group name. When set and ComputerGroupId is blank, the
+    # capture is limited to the group with that exact name. Group names can be
+    # duplicated in BigFix, so ComputerGroupId is preferred whenever it is known.
+    [string]$ComputerGroup = "",
+    # Optional BES Computer Group ID. Preferred over ComputerGroup when set. The
+    # ID is unique, so duplicate group names cannot route the capture to a
+    # different group than the operator selected.
+    [string]$ComputerGroupId = "",
+    # Optional sidecar path for the collection scope. Defaults to a file next to
+    # the Loop capture. The sidecar replaces the log line's role as scope record
+    # so a later run in the same folder cannot overwrite the capture's identity
+    # without replacing the capture itself.
+    [string]$ScopeJson = "",
     [switch]$IgnoreCertificateErrors,
     [switch]$Quiet
 )
+
+# Validate $ComputerGroup and $ComputerGroupId defensively. The console rejects
+# out-of-range values already; these guards keep a direct invocation safe too.
+if ($null -eq $ComputerGroup) {{ $ComputerGroup = "" }
+$ComputerGroup = ([string]$ComputerGroup).Trim()
+if ($ComputerGroup.Length -gt 255) {{ throw "ComputerGroup exceeds 255 characters." }
+if ($ComputerGroup -match '["&lt;&gt;\r\n]') {{ throw "ComputerGroup contains a character that cannot be passed to the action." }
+if ($null -eq $ComputerGroupId) {{ $ComputerGroupId = "" }
+$ComputerGroupId = ([string]$ComputerGroupId).Trim()
+if ($ComputerGroupId -ne "" -and $ComputerGroupId -notmatch '^[1-9]\d{{0,17}$') {{
+    throw "ComputerGroupId must be a positive integer. Received: $ComputerGroupId"
+}
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -673,8 +713,115 @@ function InvokeBigFixQueryRaw($Relevance, $Purpose = "BigFix API query") {{
 }
 
 function ComputerSetRelevance($Filter) {{
-    if ([string]::IsNullOrWhiteSpace($Filter)) {{ return "set of BES computers" }
+    $hasFilter  = -not [string]::IsNullOrWhiteSpace($Filter)
+    $hasGroup   = -not [string]::IsNullOrWhiteSpace($ComputerGroup)
+    $hasGroupId = -not [string]::IsNullOrWhiteSpace($ComputerGroupId)
+    if (-not $hasFilter -and -not $hasGroup -and -not $hasGroupId) {{ return "set of BES computers" }
+    if (($hasGroup -or $hasGroupId) -and $hasFilter) {{
+        # ComputerFilter is currently unused in production (always blank). Combined scope is not supported yet.
+        throw "ComputerGroup/ComputerGroupId and ComputerFilter together are not supported."
+    }
+    if ($hasGroupId) {{
+        # Prefer the ID over the name: BigFix group names can be duplicated, but IDs are unique.
+        return "set of members of bes computer groups whose (id of it = $ComputerGroupId)"
+    }
+    if ($hasGroup) {{
+        # BigFix relevance string literals escape an embedded double quote as a doubled quote.
+        $esc = $ComputerGroup -replace '"', '""'
+        return "set of members of bes computer groups whose (name of it as lowercase = `"$esc`" as lowercase)"
+    }
     "set of BES computers whose ($Filter)"
+}
+
+function GroupMembershipRelevance {{
+    # The plural of members matching the selected group. Used by the scope probe
+    # and by the capture check. Returns $null when no group is selected.
+    if (-not [string]::IsNullOrWhiteSpace($ComputerGroupId)) {{
+        return "members of bes computer groups whose (id of it = $ComputerGroupId)"
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ComputerGroup)) {{
+        $esc = $ComputerGroup -replace '"', '""'
+        return "members of bes computer groups whose (name of it as lowercase = `"$esc`" as lowercase)"
+    }
+    $null
+}
+
+function ResolveScopeJsonPath {{
+    if (-not [string]::IsNullOrWhiteSpace($ScopeJson)) {{ return $ScopeJson }
+    $base = $CaptureLoopXml
+    if ([string]::IsNullOrWhiteSpace($base)) {{ $base = $OutputLoopCsv }
+    if ([string]::IsNullOrWhiteSpace($base)) {{ $base = $CaptureTop10Xml }
+    if ([string]::IsNullOrWhiteSpace($base)) {{ return $null }
+    $dir = Split-Path -Parent $base
+    if ([string]::IsNullOrWhiteSpace($dir)) {{ $dir = "." }
+    Join-Path $dir "collection-scope.json"
+}
+
+function WriteScopeJson($Payload, $Path) {{
+    if ([string]::IsNullOrWhiteSpace($Path)) {{ return }
+    try {{
+        $dir = Split-Path -Parent $Path
+        if (-not [string]::IsNullOrWhiteSpace($dir) -and -not (Test-Path -LiteralPath $dir)) {{
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        }
+        $json = $Payload | ConvertTo-Json -Depth 3
+        # Overwrite in place. A later run rewrites this, so it always matches the capture.
+        Set-Content -LiteralPath $Path -Value $json -Encoding UTF8
+    } catch {{
+        Log "Could not write scope sidecar $Path. $(Err $_)" "WARN"
+    }
+}
+
+function LogCollectionScope {{
+    # One scope line plus a JSON sidecar. The get_loop_health reader parses the
+    # JSON sidecar first and falls back to the log line. Keep both stable.
+    $total = "unknown"
+    try {{ $total = @(InvokeBigFixQuery "number of bes computers")[0] } catch {{ }
+    $groupRel = GroupMembershipRelevance
+    $inScope = $total
+    $resolvedName = $ComputerGroup
+    $resolvedId = $ComputerGroupId
+    $duplicateNameCount = 0
+    if ($null -ne $groupRel) {{
+        try {{ $inScope = @(InvokeBigFixQuery "number of $groupRel")[0] } catch {{ $inScope = "unknown" }
+        if (-not [string]::IsNullOrWhiteSpace($ComputerGroup) -and [string]::IsNullOrWhiteSpace($ComputerGroupId)) {{
+            try {{
+                $esc = $ComputerGroup -replace '"', '""'
+                $matchRel = "bes computer groups whose (name of it as lowercase = `"$esc`" as lowercase)"
+                $duplicateNameCount = [int](@(InvokeBigFixQuery "number of $matchRel")[0])
+                if ($duplicateNameCount -gt 1) {{
+                    Log "Found $duplicateNameCount computer groups named '$ComputerGroup'. Pass ComputerGroupId to disambiguate." "WARN"
+                }
+                if ($duplicateNameCount -ge 1) {{
+                    $firstId = @(InvokeBigFixQuery "(id of it as string) of $matchRel")[0]
+                    if (-not [string]::IsNullOrWhiteSpace($firstId)) {{ $resolvedId = $firstId }
+                    $firstName = @(InvokeBigFixQuery "(name of it) of $matchRel")[0]
+                    if (-not [string]::IsNullOrWhiteSpace($firstName)) {{ $resolvedName = $firstName }
+                }
+            } catch {{ }
+        }
+    }
+    $scopedByLabel = "deployment"
+    if (-not [string]::IsNullOrWhiteSpace($resolvedId)) {{
+        $scopedByLabel = "group_id"
+    } elseif (-not [string]::IsNullOrWhiteSpace($resolvedName)) {{
+        $scopedByLabel = "group_name"
+    }
+    Log "Scope: group=""$resolvedName""; group_id=""$resolvedId""; in_scope=$inScope; total=$total; scoped_by=$scopedByLabel"
+    $payload = [ordered]@{{
+        group         = $resolvedName
+        group_id      = $resolvedId
+        in_scope      = "$inScope"
+        total         = "$total"
+        scoped_by     = $scopedByLabel
+        duplicate_name_count = $duplicateNameCount
+        captured_at   = (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK')
+        loop_file     = $CaptureLoopXml
+        udp_file      = $CaptureUdpXml
+        top10_file    = $CaptureTop10Xml
+    }
+    $path = ResolveScopeJsonPath
+    WriteScopeJson $payload $path
 }
 
 # Build batches from reported computer IDs.
@@ -710,9 +857,14 @@ function NewComputerIdBatch($Ids) {{
 
 # Retry a failed or short batch as smaller batches.
 function CaptureBatchWithFallback($Template, $OutputPath, $Label, $Filter, $Batch, $BatchName, [bool]$RequireFullCount) {{
+    # Intersect the scoped set with the batch ID range. Earlier code built
+    # "set of BES computers whose (id range)" which captured every computer in
+    # that range, ignoring the group or filter test from ComputerSetRelevance.
+    # Using elements of that set keeps the group membership in play, so a batch
+    # whose min and max span nonmembers still excludes them.
+    $setRel = ComputerSetRelevance $Filter
     $scope = "id of it &gt;= $($Batch.Low) and id of it &lt;= $($Batch.High)"
-    if (-not [string]::IsNullOrWhiteSpace($Filter)) {{ $scope = "($Filter) and $scope" }
-    $rel = $Template.Replace("COMPUTERSET", "set of BES computers whose ($scope)")
+    $rel = $Template.Replace("COMPUTERSET", "set of ((elements of ($setRel)) whose ($scope))")
     try {{
         $result = InvokeBigFixQueryRaw $rel "$Label batch $BatchName"
         if ($RequireFullCount -and $result.Count -lt $Batch.Expected) {{
@@ -863,6 +1015,7 @@ if ($capturing.Count) {{
     $LoopTemplate = $LoopTemplate.Replace($AnalysisNameFilter, $analysisFilter)
     $UdpTemplate = $UdpTemplate.Replace($AnalysisNameFilter, $analysisFilter)
     $Top10Template = $Top10Template.Replace($AnalysisNameFilter, $analysisFilter)
+    LogCollectionScope
 }
 
 if (-not [string]::IsNullOrWhiteSpace($CaptureLoopXml)) {{
@@ -1099,7 +1252,7 @@ exit 0
 __END__
 
 move __createfile "{parameter "loopScriptsFolder" &amp; "\query_properties.ps1"}"
-waithidden cmd.exe /C ""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "{parameter "loopScriptsFolder" &amp; "\query_properties.ps1"}" -CaptureLoopXml "{parameter "loopFileXML"}" -CaptureUdpXml "{parameter "udpFileXML"}" -CaptureTop10Xml "{parameter "top10FileXML"}" -BatchSize {parameter "queryBatchSize" of action | "1000"} -ComputerFilter "{parameter "computerFilter" of action | ""}" -Top10Input "{parameter "top10FileXML"}" -UdpXml "{parameter "udpFileXML"}" -ApiQueryUrl "{parameter "rootServerURL"}" -OutputTop10Csv "{parameter "loopResultsFolder" &amp; "\top10-query-results.csv"}" -OutputLoopCsv "{parameter "loopFile"}" -OutputUdpCsv "{parameter "loopResultsFolder" &amp; "\udp-notification-results.csv"}" -BigFixUsername "{parameter "apiUsername"}" -BigFixPassword "{parameter "apiPassword"}" -LogFile "{parameter "loopResultsFolder" &amp; "\top10_script_execution.log"}" -TopCount 10 -IgnoreCertificateErrors &gt; "{parameter "loopResultsFolder" &amp; "\query_properties_console.log"}" 2&gt;&amp;1"
+waithidden cmd.exe /C ""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "{parameter "loopScriptsFolder" &amp; "\query_properties.ps1"}" -CaptureLoopXml "{parameter "loopFileXML"}" -CaptureUdpXml "{parameter "udpFileXML"}" -CaptureTop10Xml "{parameter "top10FileXML"}" -BatchSize {parameter "queryBatchSize" of action | "1000"} -ComputerFilter "{parameter "computerFilter" of action | ""}" -ComputerGroup "{parameter "computerGroup" of action | ""}" -ComputerGroupId "{parameter "computerGroupId" of action | ""}" -Top10Input "{parameter "top10FileXML"}" -UdpXml "{parameter "udpFileXML"}" -ApiQueryUrl "{parameter "rootServerURL"}" -OutputTop10Csv "{parameter "loopResultsFolder" &amp; "\top10-query-results.csv"}" -OutputLoopCsv "{parameter "loopFile"}" -OutputUdpCsv "{parameter "loopResultsFolder" &amp; "\udp-notification-results.csv"}" -BigFixUsername "{parameter "apiUsername"}" -BigFixPassword "{parameter "apiPassword"}" -LogFile "{parameter "loopResultsFolder" &amp; "\top10_script_execution.log"}" -TopCount 10 -IgnoreCertificateErrors &gt; "{parameter "loopResultsFolder" &amp; "\query_properties_console.log"}" 2&gt;&amp;1"
 parameter "clientLoopResult" = "{exit code of action | 1}"
 continue if {exit code of action = 0 OR exit code of action = 108}
 

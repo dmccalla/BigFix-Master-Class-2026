@@ -156,6 +156,8 @@ def expected_call(key, **overrides):
     secure = {"apiUsername": "dummy-mo", "apiPassword": "dummy-only-password"}
     if key == "agent":
         public["generateLogFiles"] = "0"
+        public["computerGroup"] = ""
+        public["computerGroupId"] = ""
         public.update(overrides)
     else:
         secure.update(

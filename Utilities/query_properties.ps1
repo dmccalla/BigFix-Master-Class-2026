@@ -38,9 +38,34 @@ param(
     # Optional relevance to limit the captured computers.
     # Leave blank to capture all computers.
     [string]$ComputerFilter = "",
+    # Optional BES Computer Group name. When set and ComputerGroupId is blank, the
+    # capture is limited to the group with that exact name. Group names can be
+    # duplicated in BigFix, so ComputerGroupId is preferred whenever it is known.
+    [string]$ComputerGroup = "",
+    # Optional BES Computer Group ID. Preferred over ComputerGroup when set. The
+    # ID is unique, so duplicate group names cannot route the capture to a
+    # different group than the operator selected.
+    [string]$ComputerGroupId = "",
+    # Optional sidecar path for the collection scope. Defaults to a file next to
+    # the Loop capture. The sidecar replaces the log line's role as scope record
+    # so a later run in the same folder cannot overwrite the capture's identity
+    # without replacing the capture itself.
+    [string]$ScopeJson = "",
     [switch]$IgnoreCertificateErrors,
     [switch]$Quiet
 )
+
+# Validate $ComputerGroup and $ComputerGroupId defensively. The console rejects
+# out-of-range values already; these guards keep a direct invocation safe too.
+if ($null -eq $ComputerGroup) { $ComputerGroup = "" }
+$ComputerGroup = ([string]$ComputerGroup).Trim()
+if ($ComputerGroup.Length -gt 255) { throw "ComputerGroup exceeds 255 characters." }
+if ($ComputerGroup -match '["<>\r\n]') { throw "ComputerGroup contains a character that cannot be passed to the action." }
+if ($null -eq $ComputerGroupId) { $ComputerGroupId = "" }
+$ComputerGroupId = ([string]$ComputerGroupId).Trim()
+if ($ComputerGroupId -ne "" -and $ComputerGroupId -notmatch '^[1-9]\d{0,17}$') {
+    throw "ComputerGroupId must be a positive integer. Received: $ComputerGroupId"
+}
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -360,8 +385,115 @@ function InvokeBigFixQueryRaw($Relevance, $Purpose = "BigFix API query") {
 }
 
 function ComputerSetRelevance($Filter) {
-    if ([string]::IsNullOrWhiteSpace($Filter)) { return "set of BES computers" }
+    $hasFilter  = -not [string]::IsNullOrWhiteSpace($Filter)
+    $hasGroup   = -not [string]::IsNullOrWhiteSpace($ComputerGroup)
+    $hasGroupId = -not [string]::IsNullOrWhiteSpace($ComputerGroupId)
+    if (-not $hasFilter -and -not $hasGroup -and -not $hasGroupId) { return "set of BES computers" }
+    if (($hasGroup -or $hasGroupId) -and $hasFilter) {
+        # ComputerFilter is currently unused in production (always blank). Combined scope is not supported yet.
+        throw "ComputerGroup/ComputerGroupId and ComputerFilter together are not supported."
+    }
+    if ($hasGroupId) {
+        # Prefer the ID over the name: BigFix group names can be duplicated, but IDs are unique.
+        return "set of members of bes computer groups whose (id of it = $ComputerGroupId)"
+    }
+    if ($hasGroup) {
+        # BigFix relevance string literals escape an embedded double quote as a doubled quote.
+        $esc = $ComputerGroup -replace '"', '""'
+        return "set of members of bes computer groups whose (name of it as lowercase = `"$esc`" as lowercase)"
+    }
     "set of BES computers whose ($Filter)"
+}
+
+function GroupMembershipRelevance {
+    # The plural of members matching the selected group. Used by the scope probe
+    # and by the capture check. Returns $null when no group is selected.
+    if (-not [string]::IsNullOrWhiteSpace($ComputerGroupId)) {
+        return "members of bes computer groups whose (id of it = $ComputerGroupId)"
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ComputerGroup)) {
+        $esc = $ComputerGroup -replace '"', '""'
+        return "members of bes computer groups whose (name of it as lowercase = `"$esc`" as lowercase)"
+    }
+    $null
+}
+
+function ResolveScopeJsonPath {
+    if (-not [string]::IsNullOrWhiteSpace($ScopeJson)) { return $ScopeJson }
+    $base = $CaptureLoopXml
+    if ([string]::IsNullOrWhiteSpace($base)) { $base = $OutputLoopCsv }
+    if ([string]::IsNullOrWhiteSpace($base)) { $base = $CaptureTop10Xml }
+    if ([string]::IsNullOrWhiteSpace($base)) { return $null }
+    $dir = Split-Path -Parent $base
+    if ([string]::IsNullOrWhiteSpace($dir)) { $dir = "." }
+    Join-Path $dir "collection-scope.json"
+}
+
+function WriteScopeJson($Payload, $Path) {
+    if ([string]::IsNullOrWhiteSpace($Path)) { return }
+    try {
+        $dir = Split-Path -Parent $Path
+        if (-not [string]::IsNullOrWhiteSpace($dir) -and -not (Test-Path -LiteralPath $dir)) {
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        }
+        $json = $Payload | ConvertTo-Json -Depth 3
+        # Overwrite in place. A later run rewrites this, so it always matches the capture.
+        Set-Content -LiteralPath $Path -Value $json -Encoding UTF8
+    } catch {
+        Log "Could not write scope sidecar $Path. $(Err $_)" "WARN"
+    }
+}
+
+function LogCollectionScope {
+    # One scope line plus a JSON sidecar. The get_loop_health reader parses the
+    # JSON sidecar first and falls back to the log line. Keep both stable.
+    $total = "unknown"
+    try { $total = @(InvokeBigFixQuery "number of bes computers")[0] } catch { }
+    $groupRel = GroupMembershipRelevance
+    $inScope = $total
+    $resolvedName = $ComputerGroup
+    $resolvedId = $ComputerGroupId
+    $duplicateNameCount = 0
+    if ($null -ne $groupRel) {
+        try { $inScope = @(InvokeBigFixQuery "number of $groupRel")[0] } catch { $inScope = "unknown" }
+        if (-not [string]::IsNullOrWhiteSpace($ComputerGroup) -and [string]::IsNullOrWhiteSpace($ComputerGroupId)) {
+            try {
+                $esc = $ComputerGroup -replace '"', '""'
+                $matchRel = "bes computer groups whose (name of it as lowercase = `"$esc`" as lowercase)"
+                $duplicateNameCount = [int](@(InvokeBigFixQuery "number of $matchRel")[0])
+                if ($duplicateNameCount -gt 1) {
+                    Log "Found $duplicateNameCount computer groups named '$ComputerGroup'. Pass ComputerGroupId to disambiguate." "WARN"
+                }
+                if ($duplicateNameCount -ge 1) {
+                    $firstId = @(InvokeBigFixQuery "(id of it as string) of $matchRel")[0]
+                    if (-not [string]::IsNullOrWhiteSpace($firstId)) { $resolvedId = $firstId }
+                    $firstName = @(InvokeBigFixQuery "(name of it) of $matchRel")[0]
+                    if (-not [string]::IsNullOrWhiteSpace($firstName)) { $resolvedName = $firstName }
+                }
+            } catch { }
+        }
+    }
+    $scopedByLabel = "deployment"
+    if (-not [string]::IsNullOrWhiteSpace($resolvedId)) {
+        $scopedByLabel = "group_id"
+    } elseif (-not [string]::IsNullOrWhiteSpace($resolvedName)) {
+        $scopedByLabel = "group_name"
+    }
+    Log "Scope: group=""$resolvedName""; group_id=""$resolvedId""; in_scope=$inScope; total=$total; scoped_by=$scopedByLabel"
+    $payload = [ordered]@{
+        group         = $resolvedName
+        group_id      = $resolvedId
+        in_scope      = "$inScope"
+        total         = "$total"
+        scoped_by     = $scopedByLabel
+        duplicate_name_count = $duplicateNameCount
+        captured_at   = (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK')
+        loop_file     = $CaptureLoopXml
+        udp_file      = $CaptureUdpXml
+        top10_file    = $CaptureTop10Xml
+    }
+    $path = ResolveScopeJsonPath
+    WriteScopeJson $payload $path
 }
 
 # Build batches from reported computer IDs.
@@ -397,9 +529,14 @@ function NewComputerIdBatch($Ids) {
 
 # Retry a failed or short batch as smaller batches.
 function CaptureBatchWithFallback($Template, $OutputPath, $Label, $Filter, $Batch, $BatchName, [bool]$RequireFullCount) {
+    # Intersect the scoped set with the batch ID range. Earlier code built
+    # "set of BES computers whose (id range)" which captured every computer in
+    # that range, ignoring the group or filter test from ComputerSetRelevance.
+    # Using elements of that set keeps the group membership in play, so a batch
+    # whose min and max span nonmembers still excludes them.
+    $setRel = ComputerSetRelevance $Filter
     $scope = "id of it >= $($Batch.Low) and id of it <= $($Batch.High)"
-    if (-not [string]::IsNullOrWhiteSpace($Filter)) { $scope = "($Filter) and $scope" }
-    $rel = $Template.Replace("COMPUTERSET", "set of BES computers whose ($scope)")
+    $rel = $Template.Replace("COMPUTERSET", "set of ((elements of ($setRel)) whose ($scope))")
     try {
         $result = InvokeBigFixQueryRaw $rel "$Label batch $BatchName"
         if ($RequireFullCount -and $result.Count -lt $Batch.Expected) {
@@ -550,6 +687,7 @@ if ($capturing.Count) {
     $LoopTemplate = $LoopTemplate.Replace($AnalysisNameFilter, $analysisFilter)
     $UdpTemplate = $UdpTemplate.Replace($AnalysisNameFilter, $analysisFilter)
     $Top10Template = $Top10Template.Replace($AnalysisNameFilter, $analysisFilter)
+    LogCollectionScope
 }
 
 if (-not [string]::IsNullOrWhiteSpace($CaptureLoopXml)) {

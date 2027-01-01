@@ -443,6 +443,12 @@ function buildLoop(d){
   const fallbackFindingLine = findings.length || !d.findingsLine
     ? ''
     : `<div style="font-size: 38px; line-height: 1.5;"><strong style="color: #C2410C;">${srcText(String(d.findingsLine).replace(/^Raises\s+/i,''))}</strong></div>`;
+  // The mini report passes d.findingsNote so the Findings raised section of
+  // the infographic reads as an informational note when no findings exist.
+  const findingsNote = d.findingsNote ? String(d.findingsNote).replace(/\s+/g,' ').trim() : '';
+  const emptyFindings = findingsNote
+    ? `<div style="font-size: 38px; line-height: 1.5;">${srcText(findingsNote)}</div>`
+    : `<div style="font-size: 38px; line-height: 1.5;">None raised.</div>`;
   return `<div id="c-loop" style="width: 2250px; background: #ffffff; padding: 4px 8px 8px 4px;">
     <div style="display: flex; align-items: flex-start; justify-content: space-between;">
       <div>
@@ -484,7 +490,7 @@ function buildLoop(d){
     <div style="height: 1px; background: #E3E9F1; margin: 34px 0 26px 0;"></div>
     <div style="font-family: 'Roboto Condensed', sans-serif; font-weight: 700; font-size: 38px; letter-spacing: 0.06em; text-transform: uppercase; color: #0C7E88;">Findings raised</div>
     <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
-      ${findings.length ? findings.map(f=>`<div style="font-size: 38px; line-height: 1.5;"><strong style="color: #C2410C;">${srcText(f.id)}</strong> · ${srcText(f.text)}</div>`).join('') : (fallbackFindingLine || '<div style="font-size: 38px; line-height: 1.5;">None raised.</div>')}
+      ${findings.length ? findings.map(f=>`<div style="font-size: 38px; line-height: 1.5;"><strong style="color: #C2410C;">${srcText(f.id)}</strong> · ${srcText(f.text)}</div>`).join('') : (fallbackFindingLine || emptyFindings)}
     </div>
 
   </div>`;

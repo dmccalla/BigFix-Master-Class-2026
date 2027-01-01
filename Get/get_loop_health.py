@@ -53,6 +53,7 @@ import csv
 import io
 import ipaddress
 import itertools
+import json
 import math
 import re
 import statistics
@@ -209,6 +210,77 @@ class LoopOffenderSummary:
     max_client_processing_seconds: float | None
     avg_client_processing_seconds: float
     result: str
+
+
+@dataclass
+class CollectionScope:
+    # Scope of a Collect Data for Client Performance Analysis capture.
+    # group is the BES Computer Group name the operator selected, group_id is
+    # the unique group ID (preferred when present). scoped_by names the field
+    # that drove the capture: "group_id", "group_name", or "deployment".
+    # in_scope and total are strings because the capture can hold "unknown"
+    # when the count query failed at capture time.
+    group: str
+    group_id: str = ""
+    in_scope: str = "unknown"
+    total: str = "unknown"
+    scoped_by: str = "deployment"
+    duplicate_name_count: int = 0
+
+    @property
+    def is_filtered(self) -> bool:
+        return self.scoped_by != "deployment"
+
+
+def _format_count(value: str) -> str | None:
+    """Return a comma-formatted integer, or None when the count is unavailable."""
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return None
+
+
+def collection_scope_sentence(scope: CollectionScope) -> str:
+    """Return a one-line scope note for the mini report and workbook.
+
+    Handles counts the capture marked "unknown" by softening the coverage
+    sentence rather than printing the literal token to the reader. Names
+    the group by its ID when the name was ambiguous at capture time.
+    """
+    if not scope.is_filtered:
+        return "This collection covered every computer in the deployment."
+    if scope.group:
+        if scope.group_id and scope.scoped_by == "group_id":
+            identifier = f'"{scope.group}" (ID {scope.group_id})'
+        else:
+            identifier = f'"{scope.group}"'
+    elif scope.group_id:
+        identifier = f"ID {scope.group_id}"
+    else:
+        identifier = "(unnamed group)"
+    in_scope_text = _format_count(scope.in_scope)
+    total_text = _format_count(scope.total)
+    if in_scope_text is not None and total_text is not None:
+        coverage = f"It covers {in_scope_text} of {total_text} computers in the deployment."
+    elif in_scope_text is not None:
+        coverage = (
+            f"It covers {in_scope_text} computers in the selected group. "
+            "The deployment total was unavailable at capture time."
+        )
+    elif total_text is not None:
+        coverage = (
+            f"The deployment holds {total_text} computers. "
+            "The count of scoped computers was unavailable at capture time."
+        )
+    else:
+        coverage = "Counts for the scope and the deployment were unavailable at capture time."
+    note = f"This collection was scoped to the computer group {identifier}. {coverage}"
+    if scope.duplicate_name_count and scope.duplicate_name_count > 1:
+        note += (
+            f" {scope.duplicate_name_count} groups share that name; the capture"
+            " used the first matching group ID."
+        )
+    return note
 
 
 @dataclass
@@ -956,6 +1028,97 @@ def _is_loop_evaluation_times_file(path: Path) -> bool:
     return any(
         parse_evaluation_time_line(line.rstrip("\r\n")) is not None for line in lines
     )
+
+
+_SCOPE_LINE_RE = re.compile(
+    r'Scope:\s*group="([^"]*)";\s*'
+    r'(?:group_id="([^"]*)";\s*)?'
+    r'in_scope=(\d+|unknown);\s*total=(\d+|unknown)'
+    r'(?:;\s*scoped_by=(group_id|group_name|deployment))?'
+)
+
+
+def _scope_from_sidecar(path: Path) -> CollectionScope | None:
+    """Read the JSON scope sidecar the Collect Data task writes per capture."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        payload = json.loads(text)
+    except (json.JSONDecodeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    scoped_by = str(payload.get("scoped_by") or "").strip()
+    if scoped_by not in ("group_id", "group_name", "deployment"):
+        group = str(payload.get("group") or "").strip()
+        group_id = str(payload.get("group_id") or "").strip()
+        if group_id:
+            scoped_by = "group_id"
+        elif group:
+            scoped_by = "group_name"
+        else:
+            scoped_by = "deployment"
+    duplicate_raw = payload.get("duplicate_name_count", 0)
+    try:
+        duplicates = int(duplicate_raw)
+    except (TypeError, ValueError):
+        duplicates = 0
+    return CollectionScope(
+        group=str(payload.get("group") or ""),
+        group_id=str(payload.get("group_id") or ""),
+        in_scope=str(payload.get("in_scope") or "unknown"),
+        total=str(payload.get("total") or "unknown"),
+        scoped_by=scoped_by,
+        duplicate_name_count=duplicates,
+    )
+
+
+def discover_collection_scope(
+    input_file: Path, data_root: Path | None = None
+) -> CollectionScope | None:
+    """Return the collection scope for this capture.
+
+    The Collect Data task writes a collection-scope.json sidecar next to
+    the capture files. The sidecar wins when present because it is
+    rewritten with each capture. Falls back to the one-line Scope: marker
+    in top10_script_execution.log so older captures still surface the
+    scope. Returns None when no record is found.
+    """
+    for folder in _loop_context_search_dirs(input_file, data_root):
+        sidecar = folder / "collection-scope.json"
+        if sidecar.is_file():
+            scope = _scope_from_sidecar(sidecar)
+            if scope is not None:
+                return scope
+        candidate = folder / "top10_script_execution.log"
+        if not candidate.is_file():
+            continue
+        try:
+            text = candidate.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        match = _SCOPE_LINE_RE.search(text)
+        if match:
+            group_name = match.group(1) or ""
+            group_id = match.group(2) or ""
+            scoped_by = match.group(5) or ""
+            if not scoped_by:
+                if group_id:
+                    scoped_by = "group_id"
+                elif group_name:
+                    scoped_by = "group_name"
+                else:
+                    scoped_by = "deployment"
+            return CollectionScope(
+                group=group_name,
+                group_id=group_id,
+                in_scope=match.group(3),
+                total=match.group(4),
+                scoped_by=scoped_by,
+            )
+    return None
 
 
 def discover_loop_offenders_file(
@@ -4183,11 +4346,6 @@ def generate_png(
     if metrics.report_span_text.endswith(("day", "days")):
         meta += f" &middot; {metrics.report_span_text} collection"
 
-    reasons = loop_finding_reasons(metrics, property_intervals)
-    findings: list[dict[str, str]] = (
-        [{"id": LOOP_FINDING_ID, "text": loop_finding_text(reasons)}] if reasons else []
-    )
-
     peak_offender = _slowest_timed_offender(loop_offenders)
     if peak_offender is not None:
         slow_value = format_loop_offender_strip_seconds(
@@ -4203,8 +4361,6 @@ def generate_png(
     data = {
         "title": "Client Performance",
         "meta": meta,
-        "findingsLine": loop_findings_line(reasons),
-        "findings": findings,
         "score": metrics.environment_score,
         "scoreColor": score_level.mark,
         "status": {"cls": status_class, "label": score_level.word},
@@ -4233,6 +4389,14 @@ def generate_png(
         ],
         "context": context_strip_tiles(metrics, loop_offenders, udp_summary),
     }
+    # The Mini Report itself does not raise findings (per 01-01-2027). The
+    # graphic's Findings raised section prints this informational note in place
+    # of the usual findings list.
+    data["findingsNote"] = (
+        "This is an informational report. It shows observed values and "
+        "per-row status labels. It does not raise findings. Findings live in "
+        "the full Health Check report."
+    )
     html_charts.render_chart("loop", data, png_output)
 
 
@@ -4308,9 +4472,15 @@ def generate_excel(
     property_intervals: PropertyIntervalSummary | None = None,
     minimum_analysis_interval: list[MinimumAnalysisInterval] | None = None,
     stamp: str = "",
+    collection_scope: CollectionScope | None = None,
 ) -> None:
     _, score_level = _loop_score_status(metrics.overall_status)
-    metrics_rows = [
+    metrics_rows: list[tuple[str, object]] = []
+    if collection_scope is not None:
+        metrics_rows.append(
+            ("Collection Scope", collection_scope_sentence(collection_scope))
+        )
+    metrics_rows += [
         ("Devices Scored", metrics.score_total_devices),
         ("Devices Reporting", metrics.total_devices),
         ("Overall Status", score_level.word),
@@ -4881,7 +5051,6 @@ def client_loop_infographic_key_rows(
         if peak_offender is not None
         else "Not available"
     )
-    raised = bool(loop_finding_reasons(metrics, property_intervals))
     h_min = f"{metrics.healthy_threshold_seconds / 60:g}"
     g_min = f"{metrics.good_threshold_seconds / 60:g}"
     c_min = f"{metrics.critical_threshold_seconds / 60:g}"
@@ -4946,13 +5115,6 @@ def client_loop_infographic_key_rows(
             "Relay with most UDP issues",
             relay_name,
             "Relay with the most devices that receive no UDP notifications.",
-        ],
-        [
-            "Findings raised",
-            LOOP_FINDING_ID if raised else "None raised",
-            "CLT-01 is raised for any of three reasons. The health score is "
-            "below 90. A property is set to every report or to under 15 "
-            "minutes. More than 5% of devices have no usable loop data.",
         ],
     ]
 
@@ -5099,11 +5261,11 @@ def generate_word(
     property_intervals: PropertyIntervalSummary | None = None,
     minimum_analysis_interval: list[MinimumAnalysisInterval] | None = None,
     stamp: str = "",
-    include_automated_findings: bool = False,
     companion_workbook_name: str = "",
     total_evaluation_count: int = 0,
     *,
     all_loop_offenders: list[LoopOffenderSummary] | None = None,
+    collection_scope: CollectionScope | None = None,
 ) -> None:
     if Document is None:
         raise RuntimeError(
@@ -5147,6 +5309,18 @@ def generate_word(
         )
     document.add_paragraph(title)
 
+    # The informational-report note lives inside the graphic now (01-01-2027).
+    # See the findingsNote key set on the chart data, which the Findings raised
+    # section of the infographic prints in place of "None raised."
+
+    # Scoped capture note. When the operator selected a computer group in the
+    # Collect Data task, the standalone writes collection-scope.json next to
+    # the capture. discover_collection_scope reads that sidecar (falling back
+    # to the log line) and we surface one sentence here when the scope is not
+    # the whole deployment.
+    if collection_scope is not None and collection_scope.is_filtered:
+        document.add_paragraph(collection_scope_sentence(collection_scope))
+
     # Keep the executive-style PNG first so injected reports and slide decks lead
     # with the visual summary before the supporting detail tables.
     if png_output.exists():
@@ -5180,27 +5354,6 @@ def generate_word(
             property_intervals,
         ),
     )
-
-    if include_automated_findings:
-        reasons = loop_finding_reasons(metrics, property_intervals)
-        if reasons:
-            client_heading("Findings", "Findings", 3)
-            table = build_word_table(
-                document, ["Finding ID", "Finding"], [[LOOP_FINDING_ID, ""]]
-            )
-            context_xml = report_tables.finding_context_xml(
-                f"{loop_finding_impact(reasons)}.",
-                [f"{r.text}. See {r.section}." for r in reasons],
-                [],
-            )
-            cell = table.cell(1, 1)._tc
-            cell.clear_content()
-            cell.extend(
-                parse_xml(
-                    f'<w:tc xmlns:w="{report_tables.W_NS}" xml:space="preserve">'
-                    f"{context_xml}</w:tc>"
-                )
-            )
 
     client_heading("Loop Health", "Loop Health", 3)
     keep_with_next(
@@ -5251,13 +5404,13 @@ def generate_word(
         client_heading(
             "Top 10 Most Expensive Evaluations", "Top 10 Most Expensive Evaluations", 4
         )
+        # Short lead before the table: what the rows are and how they rank.
+        # Matches the Evaluation Frequency pattern (lead + table + follow-up).
         keep_with_next(
             document.add_paragraph(
-                top10_kind_sentence(loop_offenders)
-                + " These are the slowest evaluations each device reported. "
-                + top10_ranking_sentences(loop_offenders)
-                + " Occurrences is how many times an evaluation appeared in "
-                "a device's Top 10. " + top10_interval_sentences(property_intervals)
+                f"{top10_kind_sentence(loop_offenders)} "
+                "These are the slowest evaluations each device reported. "
+                f"{top10_ranking_sentences(loop_offenders)}"
             )
         )
         build_word_table(
@@ -5280,6 +5433,19 @@ def generate_word(
                 for item in loop_offenders
             ],
         )
+        # Follow-up notes, one idea per paragraph. Readers skim these.
+        document.add_paragraph(
+            "Occurrences is the number of Top 10 slots that row filled "
+            "across the reporting devices."
+        )
+        if any(offender_kind(item.result) == 0 for item in loop_offenders):
+            document.add_paragraph(
+                "Each site-evaluation row shows one external site's share "
+                "of the clients' Top 10 slowest evaluations. If fewer than "
+                "10 rows appear, the clients' Top 10 slots concentrated in "
+                "fewer distinct external sites."
+            )
+        document.add_paragraph(top10_interval_sentences(property_intervals))
         if total_evaluation_count > len(loop_offenders):
             add_note_paragraph(
                 document,
@@ -5599,11 +5765,6 @@ def main() -> int:
     parser.add_argument(
         "--skip-word", action="store_true", help="Skip Word document generation"
     )
-    parser.add_argument(
-        "--include-automated-findings",
-        action="store_true",
-        help="Include the findings table in the Mini Report Word document.",
-    )
     parser.add_argument("--companion-workbook-name", default="", help=argparse.SUPPRESS)
     add_stamp_arguments(parser)
     args = parser.parse_args()
@@ -5636,6 +5797,14 @@ def main() -> int:
             )
         else:
             top_offenders_file = discover_loop_offenders_file(input_file)
+
+        collection_scope = discover_collection_scope(input_file)
+        if collection_scope is not None and collection_scope.is_filtered:
+            identifier = collection_scope.group or f"ID {collection_scope.group_id}"
+            log.detail(
+                f'Collection scoped to computer group "{identifier}" '
+                f"({collection_scope.in_scope} of {collection_scope.total} computers)"
+            )
 
         if args.udp_notifications_file:
             udp_notifications_file = shared_resolve_existing_file(
@@ -5925,6 +6094,7 @@ def main() -> int:
             property_intervals=property_intervals,
             minimum_analysis_interval=minimum_analysis_interval,
             stamp=stamp,
+            collection_scope=collection_scope,
         )
 
         if not args.skip_word:
@@ -5944,9 +6114,9 @@ def main() -> int:
                 property_intervals=property_intervals,
                 minimum_analysis_interval=minimum_analysis_interval,
                 stamp=stamp,
-                include_automated_findings=args.include_automated_findings,
                 companion_workbook_name=args.companion_workbook_name or excel_output.name,
                 total_evaluation_count=len(all_loop_offenders),
+                collection_scope=collection_scope,
             )
 
         log.ok("Client performance analysis built")

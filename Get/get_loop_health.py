@@ -53,6 +53,7 @@ import csv
 import io
 import ipaddress
 import itertools
+import json
 import math
 import re
 import statistics
@@ -214,15 +215,72 @@ class LoopOffenderSummary:
 @dataclass
 class CollectionScope:
     # Scope of a Collect Data for Client Performance Analysis capture.
-    # group is the BES Computer Group the operator selected. Empty means no filter.
-    # in_scope and total are strings because the capture log may hold "unknown" when a query failed.
+    # group is the BES Computer Group name the operator selected, group_id is
+    # the unique group ID (preferred when present). scoped_by names the field
+    # that drove the capture: "group_id", "group_name", or "deployment".
+    # in_scope and total are strings because the capture can hold "unknown"
+    # when the count query failed at capture time.
     group: str
-    in_scope: str
-    total: str
+    group_id: str = ""
+    in_scope: str = "unknown"
+    total: str = "unknown"
+    scoped_by: str = "deployment"
+    duplicate_name_count: int = 0
 
     @property
     def is_filtered(self) -> bool:
-        return bool(self.group)
+        return self.scoped_by != "deployment"
+
+
+def _format_count(value: str) -> str | None:
+    """Return a comma-formatted integer, or None when the count is unavailable."""
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return None
+
+
+def collection_scope_sentence(scope: CollectionScope) -> str:
+    """Return a one-line scope note for the mini report and workbook.
+
+    Handles counts the capture marked "unknown" by softening the coverage
+    sentence rather than printing the literal token to the reader. Names
+    the group by its ID when the name was ambiguous at capture time.
+    """
+    if not scope.is_filtered:
+        return "This collection covered every computer in the deployment."
+    if scope.group:
+        if scope.group_id and scope.scoped_by == "group_id":
+            identifier = f'"{scope.group}" (ID {scope.group_id})'
+        else:
+            identifier = f'"{scope.group}"'
+    elif scope.group_id:
+        identifier = f"ID {scope.group_id}"
+    else:
+        identifier = "(unnamed group)"
+    in_scope_text = _format_count(scope.in_scope)
+    total_text = _format_count(scope.total)
+    if in_scope_text is not None and total_text is not None:
+        coverage = f"It covers {in_scope_text} of {total_text} computers in the deployment."
+    elif in_scope_text is not None:
+        coverage = (
+            f"It covers {in_scope_text} computers in the selected group. "
+            "The deployment total was unavailable at capture time."
+        )
+    elif total_text is not None:
+        coverage = (
+            f"The deployment holds {total_text} computers. "
+            "The count of scoped computers was unavailable at capture time."
+        )
+    else:
+        coverage = "Counts for the scope and the deployment were unavailable at capture time."
+    note = f"This collection was scoped to the computer group {identifier}. {coverage}"
+    if scope.duplicate_name_count and scope.duplicate_name_count > 1:
+        note += (
+            f" {scope.duplicate_name_count} groups share that name; the capture"
+            " used the first matching group ID."
+        )
+    return note
 
 
 @dataclass
@@ -973,21 +1031,67 @@ def _is_loop_evaluation_times_file(path: Path) -> bool:
 
 
 _SCOPE_LINE_RE = re.compile(
-    r'Scope:\s*group="([^"]*)";\s*in_scope=(\d+|unknown);\s*total=(\d+|unknown)\b'
+    r'Scope:\s*group="([^"]*)";\s*'
+    r'(?:group_id="([^"]*)";\s*)?'
+    r'in_scope=(\d+|unknown);\s*total=(\d+|unknown)'
+    r'(?:;\s*scoped_by=(group_id|group_name|deployment))?'
 )
+
+
+def _scope_from_sidecar(path: Path) -> CollectionScope | None:
+    """Read the JSON scope sidecar the Collect Data task writes per capture."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        payload = json.loads(text)
+    except (json.JSONDecodeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    scoped_by = str(payload.get("scoped_by") or "").strip()
+    if scoped_by not in ("group_id", "group_name", "deployment"):
+        group = str(payload.get("group") or "").strip()
+        group_id = str(payload.get("group_id") or "").strip()
+        if group_id:
+            scoped_by = "group_id"
+        elif group:
+            scoped_by = "group_name"
+        else:
+            scoped_by = "deployment"
+    duplicate_raw = payload.get("duplicate_name_count", 0)
+    try:
+        duplicates = int(duplicate_raw)
+    except (TypeError, ValueError):
+        duplicates = 0
+    return CollectionScope(
+        group=str(payload.get("group") or ""),
+        group_id=str(payload.get("group_id") or ""),
+        in_scope=str(payload.get("in_scope") or "unknown"),
+        total=str(payload.get("total") or "unknown"),
+        scoped_by=scoped_by,
+        duplicate_name_count=duplicates,
+    )
 
 
 def discover_collection_scope(
     input_file: Path, data_root: Path | None = None
 ) -> CollectionScope | None:
-    """Parse the one-line Scope: marker from top10_script_execution.log.
+    """Return the collection scope for this capture.
 
-    The Collect Data for Client Performance Analysis task writes this line
-    through LogCollectionScope on every capture, whether or not a computer
-    group was selected. When no log is found or no Scope line is present,
-    returns None and the report omits the scope note.
+    The Collect Data task writes a collection-scope.json sidecar next to
+    the capture files. The sidecar wins when present because it is
+    rewritten with each capture. Falls back to the one-line Scope: marker
+    in top10_script_execution.log so older captures still surface the
+    scope. Returns None when no record is found.
     """
     for folder in _loop_context_search_dirs(input_file, data_root):
+        sidecar = folder / "collection-scope.json"
+        if sidecar.is_file():
+            scope = _scope_from_sidecar(sidecar)
+            if scope is not None:
+                return scope
         candidate = folder / "top10_script_execution.log"
         if not candidate.is_file():
             continue
@@ -997,10 +1101,22 @@ def discover_collection_scope(
             continue
         match = _SCOPE_LINE_RE.search(text)
         if match:
+            group_name = match.group(1) or ""
+            group_id = match.group(2) or ""
+            scoped_by = match.group(5) or ""
+            if not scoped_by:
+                if group_id:
+                    scoped_by = "group_id"
+                elif group_name:
+                    scoped_by = "group_name"
+                else:
+                    scoped_by = "deployment"
             return CollectionScope(
-                group=match.group(1),
-                in_scope=match.group(2),
-                total=match.group(3),
+                group=group_name,
+                group_id=group_id,
+                in_scope=match.group(3),
+                total=match.group(4),
+                scoped_by=scoped_by,
             )
     return None
 
@@ -4355,9 +4471,15 @@ def generate_excel(
     property_intervals: PropertyIntervalSummary | None = None,
     minimum_analysis_interval: list[MinimumAnalysisInterval] | None = None,
     stamp: str = "",
+    collection_scope: CollectionScope | None = None,
 ) -> None:
     _, score_level = _loop_score_status(metrics.overall_status)
-    metrics_rows = [
+    metrics_rows: list[tuple[str, object]] = []
+    if collection_scope is not None:
+        metrics_rows.append(
+            ("Collection Scope", collection_scope_sentence(collection_scope))
+        )
+    metrics_rows += [
         ("Devices Scored", metrics.score_total_devices),
         ("Devices Reporting", metrics.total_devices),
         ("Overall Status", score_level.word),
@@ -5195,25 +5317,13 @@ def generate_word(
         )
     document.add_paragraph(title)
 
-    # Scoped capture note: when the operator selected a computer group in the
-    # Collect Data task, the standalone writes a Scope: line to the capture log.
-    # discover_collection_scope reads that line; when present and non-empty, we
-    # tell the reader the capture did not cover the whole deployment.
+    # Scoped capture note. When the operator selected a computer group in the
+    # Collect Data task, the standalone writes collection-scope.json next to
+    # the capture. discover_collection_scope reads that sidecar (falling back
+    # to the log line) and we surface one sentence here when the scope is not
+    # the whole deployment.
     if collection_scope is not None and collection_scope.is_filtered:
-        in_scope_text = (
-            f"{int(collection_scope.in_scope):,}"
-            if collection_scope.in_scope.isdigit()
-            else collection_scope.in_scope
-        )
-        total_text = (
-            f"{int(collection_scope.total):,}"
-            if collection_scope.total.isdigit()
-            else collection_scope.total
-        )
-        document.add_paragraph(
-            f'This collection was scoped to the computer group "{collection_scope.group}". '
-            f"It covers {in_scope_text} of {total_text} computers in the deployment."
-        )
+        document.add_paragraph(collection_scope_sentence(collection_scope))
 
     # Keep the executive-style PNG first so injected reports and slide decks lead
     # with the visual summary before the supporting detail tables.
@@ -5707,8 +5817,9 @@ def main() -> int:
 
         collection_scope = discover_collection_scope(input_file)
         if collection_scope is not None and collection_scope.is_filtered:
+            identifier = collection_scope.group or f"ID {collection_scope.group_id}"
             log.detail(
-                f'Collection scoped to computer group "{collection_scope.group}" '
+                f'Collection scoped to computer group "{identifier}" '
                 f"({collection_scope.in_scope} of {collection_scope.total} computers)"
             )
 
@@ -6000,6 +6111,7 @@ def main() -> int:
             property_intervals=property_intervals,
             minimum_analysis_interval=minimum_analysis_interval,
             stamp=stamp,
+            collection_scope=collection_scope,
         )
 
         if not args.skip_word:

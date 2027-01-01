@@ -157,6 +157,7 @@ def expected_call(key, **overrides):
     if key == "agent":
         public["generateLogFiles"] = "0"
         public["computerGroup"] = ""
+        public["computerGroupId"] = ""
         public.update(overrides)
     else:
         secure.update(

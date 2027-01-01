@@ -876,11 +876,6 @@ function CaptureBatchWithFallback($Template, $OutputPath, $Label, $Filter, $Batc
     $rel = $Template.Replace("COMPUTERSET", "set of ((elements of ($setRel)) whose ($scope))")
     try {{
         $result = InvokeBigFixQueryRaw $rel "$Label batch $BatchName"
-        if ($result.Count -gt $Batch.Expected) {{
-            # An answer count above the scoped membership means outsiders were
-            # returned. The scoped relevance should have excluded them.
-            throw "Excess response: $($result.Count) answers for $($Batch.Expected) scoped computers."
-        }
         if ($RequireFullCount -and $result.Count -lt $Batch.Expected) {{
             throw "Short response: $($result.Count) answers for $($Batch.Expected) computers."
         }

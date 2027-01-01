@@ -185,15 +185,6 @@ document.body.ontakeaction = function(event) {
     if (computerGroupId !== "" && !/^[1-9]\d{0,17}$/.test(computerGroupId)) { alert("The selected computer group ID is not a valid BigFix group ID. Refresh the form and try again."); return false; }
     if (computerGroup.length > 255) { alert("Computer group name exceeds 255 characters. Select another group or leave the selection blank."); return false; }
     if (/["<>\r\n]/.test(computerGroup)) { alert("Computer group name contains a character that cannot be passed to the action. Select another group or leave the selection blank."); return false; }
-    if (computerGroup !== "") {
-        var _cgMatch = false;
-        if (_cgEl && _cgEl.options) {
-            for (var _cgi = 0; _cgi < _cgEl.options.length; _cgi++) {
-                if (_cgEl.options[_cgi].value === computerGroup) { _cgMatch = true; break; }
-            }
-        }
-        if (!_cgMatch) { alert("Select a computer group from the list, or leave the selection blank."); return false; }
-    }
 
 var isHCAnalysisActive = EvaluateRelevance( 'exists fixlets whose (analysis flag of it and name of it = "BES Health Checks Analysis" and active flag of best activation of it) of bes sites whose (name of it = "BES Support")' );
 var isBCVAnalysisActive = EvaluateRelevance( 'exists fixlets whose (analysis flag of it and name of it = "BES Component Versions" and active flag of best activation of it) of bes sites whose (name of it = "BES Support")' );

@@ -863,3 +863,45 @@ def test_snapshot_row_markers_and_overview_card_grids() -> None:
 def test_chart_builders_have_one_authoritative_declaration(name: str) -> None:
     template = html_charts._TEMPLATE.read_text(encoding="utf-8")
     assert len(re.findall(rf"^function {name}\(", template, re.MULTILINE)) == 1
+
+
+def test_loop_chart_distinguishes_informational_and_assessed_results():
+    """A Mini Report explains its scope without implying a findings review."""
+    from playwright.sync_api import sync_playwright
+
+    with html_charts._hide_playwright_driver_window(), sync_playwright() as engine:
+        browser = html_charts._launch_chart_browser(engine)
+        try:
+            page = browser.new_page(offline=True)
+
+            def visible(**fields):
+                data = {
+                    "title": "Client Performance",
+                    "score": 83,
+                    "legend": [],
+                    **fields,
+                }
+                page.goto("about:blank")
+                page.set_content(html_charts._build_html("loop", data, card_width=960))
+                page.wait_for_function("window.__RENDERED__ === true", timeout=5000)
+                text = page.locator("#mount").inner_text().lower()
+                assert "loop timing" in text and "83" in text
+                return text
+
+            note = "This is an informational report."
+            mini = visible(
+                findingsNote=note, findingReport={"evidence": "Full report only"}
+            )
+            assert mini.count(note.lower()) == 1
+            assert "full report only" not in mini
+            for text in (mini, visible()):
+                assert "findings raised" not in text
+                assert "none raised" not in text
+
+            # An explicit assessment with no findings is a different result.
+            assessed = visible(findings=[])
+            assert "findings raised" in assessed and "none raised" in assessed
+            flagged = visible(findingsLine="Raises 1 High finding")
+            assert "findings raised" in flagged and "1 high finding" in flagged
+        finally:
+            browser.close()

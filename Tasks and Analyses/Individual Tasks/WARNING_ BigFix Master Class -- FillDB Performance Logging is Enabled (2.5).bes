@@ -103,7 +103,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <h2>Collection options</h2>
 <div class="body">
 <p>Run once on the selected host. Enter Y to confirm.</p>
-<p>For factory defaults, use <strong>BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.5)</strong> instead.</p></div></div>
+<p>For default logging settings, use <strong>BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.5)</strong> instead.</p></div></div>
 <div class="block toggle">
 <button type="button" id="toggle" aria-expanded="false" aria-controls="resHelp" onclick="var t=document.getElementById('resHelp');var expand=t.style.display=='none';t.style.display=expand?'block':'none';this.setAttribute('aria-expanded',expand?'true':'false');this.innerHTML=(expand?'[-] ':'[+] ')+'Results and troubleshooting';">[+] Results and troubleshooting</button>
 <div class="help" id="resHelp" style="display:none">

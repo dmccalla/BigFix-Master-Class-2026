@@ -4,18 +4,11 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""The scheduled reset, Day 4 and the POST HEALTH CHECK ONLY task share one reset block.
+"""Scheduled cleanup and Day 4 restore the original logging settings.
 
-All three reset methods share the same logic.
-Each logging service carries the block between
-"// HC-RESET BEGIN <key>" and "// HC-RESET END <key>". The copies sit in different
-layers: the POST task and Day 4 hold it as plain action script, the Enable tasks
-and Day 2 and Day 3 hold it inside the action they generate. This test removes the
-escaping of each layer and requires every copy of a service to match.
+Every copy uses the same service checks. The manual POST task supplies the
+default values for the fallback when a capture has no saved settings.
 
-It also checks the parts of the approved behavior that a copy could lose:
-
-- The block never writes the saved customer settings back. Only Restore Custom does.
 - The block clears the capture records only after the reset succeeded.
 - A reset that wrote the values but could not confirm its restart is finished by
   the next run (the Reset_Pending setting).
@@ -148,12 +141,60 @@ def test_every_service_has_its_blocks():
         assert len(names) == len(parts), (key, names)
 
 
+def _restore_branches(body: str) -> tuple[str, str, str]:
+    """Separate saved writes, default writes and shared restart commands."""
+    lines = body.splitlines(keepends=True)
+    depth = 0
+    alternate = None
+    for i, line in enumerate(lines):
+        if line.startswith("if {"):
+            depth += 1
+        elif line.strip() == "else" and depth == 0:
+            alternate = i
+        elif line.strip() == "endif":
+            if depth == 0:
+                assert alternate is not None
+                return (
+                    "".join(lines[:alternate]).strip(),
+                    "".join(lines[alternate + 1 : i]),
+                    "".join(lines[i + 1 :]),
+                )
+            depth -= 1
+    raise AssertionError("Missing end of the logging restore decision")
+
+
+def _commands(body: str) -> list[str]:
+    return [line for line in body.splitlines() if line and not line.startswith("//")]
+
+
 @pytest.mark.parametrize("key", sorted(EXPECTED))
-def test_copies_match_the_post_task(key):
-    post = [block for name, block in COPIES[key] if "POST HEALTH CHECK ONLY" in name]
-    assert len(post) == 1
-    for name, block in COPIES[key]:
-        assert block == post[0], name
+def test_automatic_copies_match_and_keep_the_manual_factory_fallback(key):
+    (post,) = (s for name, s in COPIES[key] if "POST HEALTH CHECK ONLY" in name)
+    automatic = [s for name, s in COPIES[key] if "POST HEALTH CHECK ONLY" not in name]
+    assert automatic and len(set(automatic)) == 1
+    block = automatic[0]
+    # Verify the real POST writes, including both Web Reports version branches.
+    pending = re.search(r'^setting "__\w+_Reset_Pending"=', post, re.M)
+    assert pending
+    begin = post.index("\n", pending.start())
+    end = post.index('setting delete "__', begin)
+    saved = f'if {{parameter "hcRestore_{key}" of action = "1"}}'
+    start = block.index("\n", block.index(pending[0]))
+    finish = block.index('setting delete "__', start)
+    before, restore = block[start:finish].split(saved + "\n", 1)
+    assert post[begin:end].startswith(before)
+    original = post[begin + len(before) : end]
+    # Removing only the saved arm must recover the full original POST sequence.
+    _, defaults, restart = _restore_branches(restore)
+    assert _commands(defaults + restart) == _commands(original)
+    assert block.index("WARNING: No saved logging settings") < block.index(pending[0])
+    assert block.index('setting delete "__', finish) < block.index(
+        "Logging settings for this service are now at their default values."
+    )
+    assert block.index(
+        "Logging settings for this service are now at their default values."
+    ) < block.index('_Capture_ID" on ')
+    assert "hcRestore_" not in post
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))
@@ -233,3 +274,55 @@ def test_generated_copies_match_their_wrapper(task):
                 task.name,
                 match[1],
             )
+
+
+@pytest.mark.parametrize("key", sorted(EXPECTED))
+def test_restore_uses_the_manual_settings_and_only_falls_back_without_a_snapshot(key):
+    block = next(b for name, b in COPIES[key] if "POST HEALTH CHECK ONLY" not in name)
+    service = EXPECTED[key][0].split(" - ", 1)[1]
+    (manual,) = (
+        node
+        for file in SITE.rglob("*.bes")
+        if (node := ET.parse(file))
+        .findtext(".//Title", "")
+        .find(" -- Restore Custom " + service)
+        >= 0
+    )
+    lines = manual.findtext(".//ActionScript", "").splitlines()
+    original = "\n".join(line.strip() for line in lines)
+    mode = f'if {{parameter "hcRestore_{key}" of action = "1"}}'
+    decide, checks, write, clear = block.split(mode)
+    # The saved arm cannot reach the fallback on an invalid type or partial copy.
+    warning = (
+        "WARNING: No saved logging settings were found for this capture. "
+        "Attempting to apply the default logging settings for this service."
+    )
+    count = 2 if key == "relay" else 1
+    assert block.count(warning) == count
+    assert (
+        block.count("Logging settings for this service are now at their default values.")
+        == count
+    )
+    assert "\nelse\n" in checks and warning in checks.split("\nelse\n", 1)[1]
+    assert checks.index(warning) < checks.index(f'parameter "hcGuard_{key}_reset"')
+    assert "Logging settings for this service are now at their default values." in write
+    assert (
+        "Logging settings for this service are now at their default values." not in checks
+    )
+    restore, _, _ = _restore_branches(write)
+    if key == "mcp":
+        assert "exists file " in decide and "config.yaml.healthcheck.bak" in decide
+        # The timer supplies the path directly. The embedded restore script stays identical.
+        restore = restore[: restore.index("waithidden powershell.exe")].strip()
+        assert "Get-LogBounds $backupLines" in restore
+        assert "healthcheck.bak" in clear
+    else:
+        names = set(re.findall(r'of settings "(__\w+_Original)"', original))
+        assert names and "exit 117" in checks
+        assert " OR " in decide and " AND " in checks.split("exit 117", 1)[0]
+        for name in names:
+            assert f'exists values of settings "{name}" of client' in decide
+            assert name in restore and f'setting delete "{name}"' in clear
+        assert "__NOT_SET__" in restore and "__NOT_SET__" not in decide
+    assert restore in original
+    assert write.index('_Reset_Pending" on ') < write.index('_Capture_ID" on ')

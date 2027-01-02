@@ -4,9 +4,9 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""The FillDB performance Enable is relevant again after each reset.
+"""FillDB performance collection can run again after cleanup applies defaults.
 
-The reset writes the factory values: EnablePerformanceLogging 1 and an empty
+When the snapshot is missing, the default settings are EnablePerformanceLogging 1 and an empty
 PerformanceDataPath. FillDB writes no performance log then. A missing path
 means the same. The Enable must read either one as "logging not set", so a
 second collection can start after a successful reset.
@@ -119,6 +119,9 @@ def _reset_writes(text: str) -> dict[str, str | None]:
     block = text.split("// HC-RESET BEGIN filldbperf", 1)[1].split(
         "// HC-RESET END filldbperf", 1
     )[0]
+    # Inspect only the factory fallback. The saved branch uses typed values.
+    if "hcRestore_filldbperf" in block:
+        block = block.split("\nelse\n")[-1]
     return _writes(block.splitlines())
 
 
@@ -128,7 +131,7 @@ def test_the_reset_writes_factory_values_that_write_no_performance_log():
 
 
 ARRIVALS = {
-    "factory values": {"EnablePerformanceLogging": "1", "PerformanceDataPath": ""},
+    "default values": {"EnablePerformanceLogging": "1", "PerformanceDataPath": ""},
     "path missing": {"EnablePerformanceLogging": "1", "PerformanceDataPath": None},
     "both missing": {"EnablePerformanceLogging": None, "PerformanceDataPath": None},
     "logging turned off": {

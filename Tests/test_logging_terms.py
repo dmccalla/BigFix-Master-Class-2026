@@ -7,13 +7,12 @@
 """The logging tasks use four standard terms.
 
 - Enable saves the original settings and starts diagnostic logging.
-- Reset applies factory defaults. The scheduled reset, Day 4 and the POST
-  HEALTH CHECK ONLY task reset.
+- Scheduled actions and Day 4 restore saved settings. POST applies defaults.
 - Restore Custom writes the saved customer settings back, on request.
 - Disable switches one feature off, such as log rotation.
 
-Codex row 9.3 of the wording draft asked for this check. A scheduled reset title
-must name the product, the logging, factory defaults, the computer, the local
+Codex row 9.3 of the wording draft asked for this check. A scheduled restore title
+must name the product, the logging, the computer, the local
 time with its UTC offset and the service restart.
 """
 
@@ -72,7 +71,7 @@ COMBINED = [
 GENERATED = re.compile(r"<Title>(" + re.escape(PREFIX) + r" -- [^<]*?)</Title>")
 RESET_TITLE = re.compile(
     re.escape(PREFIX)
-    + r" -- Reset (?P<what>[A-Za-z ]+?Logging) to Factory Defaults on \{computer name\} at "
+    + r" -- Restore (?P<what>[A-Za-z ]+?Logging) on \{computer name\} at "
     + r"\{.*\(local time zone as string\)\) of \(now \+ \(parameter \"\w+\" as integer \* hour\)\)\}"
     + r" \((?:WILL|MAY) RESTART (?P<svc>[A-Z ]+) SERVICE\)"
 )
@@ -87,13 +86,15 @@ def test_the_logging_tasks_exist():
 def test_scheduled_reset_titles(task):
     text = _text(task)
     generated = [t for t in GENERATED.findall(text) if t != TITLES[task]]
-    resets = [t for t in generated if " -- Reset " in t]
+    resets = [t for t in generated if " -- Restore " in t]
     if task in ENABLES:
         assert len(resets) == 1, (task.name, generated)
     for title in resets:
         assert RESET_TITLE.fullmatch(title), title
     # An action this release creates never uses the earlier "Disable" title.
-    assert not [t for t in generated if " -- Disable " in t], task.name
+    assert not [t for t in generated if " -- Disable " in t or " -- Reset " in t], (
+        task.name
+    )
 
 
 @pytest.mark.parametrize("task", POSTS, ids=lambda p: p.stem[-50:])
@@ -118,7 +119,7 @@ def test_restore_titles(task):
 @pytest.mark.parametrize("task", ENABLES, ids=lambda p: p.stem[-50:])
 def test_enable_checkbox_label(task):
     text = _text(task)
-    assert "Do Not Automatically Reset Logging to Factory Defaults" in text
+    assert "Do Not Automatically Restore Logging Settings" in text
     assert "Do Not Automatically Disable Logging" not in text
 
 

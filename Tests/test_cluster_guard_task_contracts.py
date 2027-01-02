@@ -15,7 +15,7 @@ performance logging tasks only. It has no Day tasks and no relay tasks:
 - A start runs only after the same action stopped the service. The stop step
   sets a flag that the start reads.
 - Nothing but settings and registry writes sits between a stop and its start.
-- The scheduled reset and POST HEALTH CHECK ONLY check before a reset.
+- Scheduled cleanup and POST check before changing logging.
 
 Tests/test_cluster_guard_behavior.py runs the PowerShell itself.
 """
@@ -202,7 +202,7 @@ def test_enable_and_restore_tasks_check_before_their_first_change(path: Path) ->
 
 @pytest.mark.parametrize("path", TASKS, ids=lambda p: p.name[-60:])
 def test_every_reset_checks_before_it_changes_anything(path: Path) -> None:
-    """The scheduled reset, Day 4 and POST HEALTH CHECK ONLY share this block."""
+    """Each cleanup path checks the service before changing logging."""
     lines = _lines(path)
     begins = [
         (i, re.search(r"// HC-RESET BEGIN (\w+)", line)[1])
@@ -269,7 +269,7 @@ DAY_NOTE = (
     "work still required."
 )
 RESET_NOTE = (
-    "If the reset cannot finish safely, ask the administrator to check the service "
+    "If the restore cannot finish safely, ask the administrator to check the service "
     "and logging settings. Extended logging may still be enabled."
 )
 GUARDED = [path for path in TASKS if "$Target='Check'" in path.read_text("utf-8-sig")]

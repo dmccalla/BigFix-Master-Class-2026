@@ -4,7 +4,7 @@
 # Master Class Diagnostics Workbench
 # See the LICENSE and NOTICE files in the project root for license text and attribution.
 
-"""Restore Custom puts back the logging found on arrival. Resets use factory defaults.
+"""Logging cleanup restores the settings saved on arrival.
 
 A lab run took the Web Reports WARNING a second time on a Root
 Server whose own Web Reports logging was on before the Health Check. No saved
@@ -14,10 +14,9 @@ restart actions all exited 0. The cleanup was still wrong.
 Capture and reset behavior:
 
 - The enable saves the settings found on arrival.
-- The scheduled reset, Day 4 and the POST HEALTH CHECK ONLY task reset logging
-  to factory defaults. They keep the saved copy.
-- Restore Custom is the only task that writes the saved copy back. It is
-  relevant when custom settings were saved, the capture has ended and a
+- Scheduled cleanup and Day 4 restore the saved settings. A missing snapshot
+  triggers a warning and the same defaults as POST HEALTH CHECK ONLY.
+- Restore Custom is relevant when custom settings were saved, the capture has ended and a
   restore would change the current settings.
 - Restore Custom treats each value the same way. A saved value is written back.
   A value saved as originally absent (__NOT_SET__) is removed. A value with no
@@ -448,7 +447,7 @@ def test_web_reports_logging_on_before_the_health_check_stays_on():
     assert state == arrival
 
 
-# Product logging values. A scheduled reset may test Health Check markers, never
+# Product logging values. A scheduled restore may test Health Check markers, never
 # the logging state itself. Restore Custom tests the logging state on purpose. It
 # is relevant only when a restore would change it.
 LOGGING_STATE = (
@@ -471,8 +470,8 @@ def _relevance(text: str) -> list[str]:
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda p: p.stem[-60:])
 def test_scheduled_reset_relevance_does_not_depend_on_the_logging_state(task):
-    """A scheduled reset is pinned to its enable by Capture_ID. It still closes a
-    capture whose settings already match factory defaults (testing
+    """A scheduled restore is pinned to its enable by Capture_ID. It still closes a
+    capture whose settings already match defaults (testing
     requirement of 12-22-2026)."""
     text = task.read_text(encoding="utf-8-sig")
     pinned = [
@@ -523,8 +522,8 @@ def test_relay_and_root_post_turn_verbose_logging_off(server):
 
 
 # POST applies the documented values and
-# registry types. The scheduled reset
-# and Day 4 do the same, and only Restore Custom puts back the saved values.
+# registry types. Scheduled cleanup and Day 4 use these defaults only when
+# the capture has no saved settings.
 # Product logging documentation, r_logfiles.html (read 12-22-2026).
 WEB_REPORTS_KEY = r"HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\BESReports"
 FILLDB_KEY = r"HKEY_LOCAL_MACHINE\SOFTWARE\BigFix\Enterprise Server\FillDB"
@@ -631,7 +630,7 @@ def test_each_post_explains_reset_and_manual_restore(post):
     text = re.sub(r"<[^>]+>", " ", html.unescape(description))
     text = re.sub(r"\s+", " ", text)
     for sentence in (
-        "logging to factory defaults, even when no capture is open.",
+        "logging to the default settings, even when no capture is open.",
         "This ends any active capture.",
         "This task does not save the current logging settings.",
         "If the customer wants to reapply custom settings saved when logging was enabled, run",
@@ -659,15 +658,11 @@ def test_every_registry_save_records_its_type_in_the_same_guard(task):
         name, (key, value) = save[1], _registry_source(save[1])
         date = SAVE_DATE.search(line)[1]
         reg = f'value "{value}" of key "{key}" of x32 registry'
-        # The first Enable of a new capture replaces the saved copy only when the
-        # current settings differ from factory defaults,
-        # so the guard also tests Capture_ID.
-        guard = lines[index - 1]
-        assert guard.startswith(
-            f'if {{(not exists values of settings "{name}" of client) OR '
-            "((not exists values of settings "
+        # A fresh capture records even default values. A retry keeps its first snapshot.
+        prefix = name.rsplit("_", 2)[0]
+        assert lines[index - 1] == (
+            f'if {{not exists values of settings "{prefix}_Capture_ID" of client}}'
         ), (task.name, index)
-        assert '_Capture_ID" of client) AND (' in guard, (task.name, index)
         assert lines[index + 1] == (
             f'setting "{_type_name(name)}"="{{if exists {reg} then '
             f'(type of {reg} as string) else "{NOT_SET}"}}" on "{date}" for client'
@@ -727,7 +722,19 @@ def _scopes(lines: list[str]) -> list[list[int]]:
             chunk.append(index)
         else:
             own.append(index)
-    return [own, *generated]
+    # Day 4 handles each service separately. Test its preflight before that
+    # service's first write or stop, including the later modules in the action.
+    blocks = []
+    start = None
+    for i in own:
+        if lines[i].startswith("// HC-RESET BEGIN "):
+            start = i
+        elif start is not None and lines[i].startswith("// HC-RESET END "):
+            blocks.append(list(range(start, i + 1)))
+            start = None
+    assert start is None
+    covered = {i for block in blocks for i in block}
+    return [[i for i in own if i not in covered], *blocks, *generated]
 
 
 def _untyped(name: str) -> str:

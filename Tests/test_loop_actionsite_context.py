@@ -194,7 +194,8 @@ def test_loop_chart_data_carries_the_mini_report_informational_note(
 
     note = captured["data"].get("findingsNote", "")
     assert "informational report" in note
-    assert "full Health Check report" in note
+    assert "It does not raise findings." in note
+    assert "full" not in note.lower().split()
 
 
 def test_parse_actionsite_pressure_from_deployment_logs(tmp_path: Path) -> None:

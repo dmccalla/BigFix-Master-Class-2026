@@ -4394,8 +4394,7 @@ def generate_png(
     # of the usual findings list.
     data["findingsNote"] = (
         "This is an informational report. It shows observed values and "
-        "per-row status labels. It does not raise findings. Findings live in "
-        "the full Health Check report."
+        "per-row status labels. It does not raise findings."
     )
     html_charts.render_chart("loop", data, png_output)
 

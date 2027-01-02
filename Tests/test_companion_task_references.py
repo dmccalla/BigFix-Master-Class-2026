@@ -6,10 +6,8 @@
 
 """Task names quoted in the logging tasks match real Console titles.
 
-An Enable task names the POST HEALTH CHECK ONLY task under its checkbox and the
-Restore Custom task in its notes and README. Its README also names the scheduled
-reset action it creates. A renamed task leaves these quotes behind unless a test
-ties them together.
+Check quoted task names and the scheduled restore titles
+against the tasks that create them.
 """
 
 from __future__ import annotations
@@ -54,7 +52,7 @@ QUOTED = re.compile(
 )
 # The title holds quoted relevance, so the match runs to the restart notice that ends it.
 STATUS = re.compile(r'Check the status of the scheduled action "(.*? SERVICE\))"\.')
-GENERATED = re.compile(r"<Title>(" + re.escape(PREFIX) + r" -- Reset [^<]*?)</Title>")
+GENERATED = re.compile(r"<Title>(" + re.escape(PREFIX) + r" -- Restore [^<]*?)</Title>")
 
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda p: p.stem[-50:])
@@ -63,16 +61,34 @@ def test_quoted_task_titles_exist(task):
         assert quoted in TITLES, (task.name, quoted)
 
 
-def test_every_logging_enable_names_its_post_and_restore_tasks():
+def test_every_logging_enable_names_its_post_task_and_schedules_its_own_restore():
     enables = [
         p for p in TASKS if re.search(r" -- Enable .*Logging \(2\.5\)\.bes$", p.name)
     ]
     assert enables
     for task in enables:
-        description = _text(task).split("</Description>", 1)[0]
-        quoted = QUOTED.findall(description)
-        assert any(" -- POST HEALTH CHECK ONLY - " in q for q in quoted), task.name
-        assert any(" -- Restore Custom " in q for q in quoted), task.name
+        text = _text(task)
+        description = text.split("</Description>", 1)[0]
+        service = _title(task).split(" -- Enable ", 1)[1].split(" Logging (", 1)[0]
+        scheduled_service = {
+            "MCP Server File": "MCP Server",
+            "Web Reports Debug": "Web Reports",
+        }.get(service, service)
+        manual_service = scheduled_service.removesuffix(" Verbose")
+        if manual_service != "FillDB Debug":
+            manual_service = manual_service.removesuffix(" Debug")
+        expected = (
+            f"{PREFIX} -- POST HEALTH CHECK ONLY - Reset {manual_service} "
+            "Logging to Factory Defaults (2.5)"
+        )
+        assert expected in QUOTED.findall(description), task.name
+        assert "Do Not Automatically Restore Logging Settings" in description, task.name
+        assert "restore the original logging settings manually" in description, task.name
+        generated = GENERATED.findall(text)
+        assert len(generated) == 1, task.name
+        assert generated[0].startswith(
+            f"{PREFIX} -- Restore {scheduled_service} Logging on "
+        ), task.name
 
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda p: p.stem[-50:])

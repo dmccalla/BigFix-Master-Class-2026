@@ -5,6 +5,7 @@ for downloads and setup, or [commit history](https://github.com/dmccalla/BigFix-
 
 ## [Unreleased]
 
+- Clarify how logging settings are restored in the guides.
 - Clarify when to set a logging duration and when to leave logging on for troubleshooting.
 - Restore the logging settings saved at the start of each capture. If no settings were saved, log a warning before applying the default logging settings for that service.
 

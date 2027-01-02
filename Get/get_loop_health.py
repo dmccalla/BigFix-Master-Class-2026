@@ -101,7 +101,7 @@ from Lib.Themes.workbook_theme import (
 try:
     from docx import Document
     from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
-    from docx.oxml import OxmlElement, parse_xml
+    from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
     from docx.shared import Inches, Pt, RGBColor
     from docx.table import Table
@@ -1041,7 +1041,7 @@ _SCOPE_LINE_RE = re.compile(
 def _scope_from_sidecar(path: Path) -> CollectionScope | None:
     """Read the JSON scope sidecar the Collect Data task writes per capture."""
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
     except OSError:
         return None
     try:

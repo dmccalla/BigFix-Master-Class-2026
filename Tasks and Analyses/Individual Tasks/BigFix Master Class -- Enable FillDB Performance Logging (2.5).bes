@@ -112,7 +112,7 @@ select:focus, button:focus, input:focus { outline: 3px solid #0F5FDC; outline-of
 <div class="option"><b><label for="fillDBPerfLogsDuration">Logging duration (hours)</label></b>
 <div class="entry"><INPUT id=fillDBPerfLogsDuration class=hc-in value=24></div>
 <p>Enter up to 168 hours. Unless you select the option below, the task restores the saved logging settings when this period ends. The service restarts only if the restore changes a setting or a previous restart is still pending. If the restore cannot finish safely, ask the administrator to check the service and logging settings. Extended logging may still be enabled.</p><label for="fillDBPerfLogsNoDisable"><INPUT onclick=toggleDurationFields(this.checked) id=fillDBPerfLogsNoDisable type=checkbox value=noduration name=fillDBPerfLogsNoDisable UNCHECKED> Do Not Automatically Restore Logging Settings</label>
-<p>If selected, arrange to restore the original settings manually.</p>
+<p>Select this option to keep logging until troubleshooting is complete. Arrange to restore the original logging settings manually. For a fixed period, such as 48 hours, leave this option unchecked and enter the duration above.</p>
 <p>Use <strong>BigFix Master Class -- POST HEALTH CHECK ONLY - Reset FillDB Performance Logging to Factory Defaults (2.5)</strong> only to apply the default logging settings.</p></div>
 <div class="option">
 <h3>After restore</h3>

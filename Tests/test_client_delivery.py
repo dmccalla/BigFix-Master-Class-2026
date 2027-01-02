@@ -185,7 +185,6 @@ def delivered(tmp_path_factory):
         "10-01-2026",
         "--report-end-date",
         "10-02-2026",
-        "--include-automated-findings",
     ]
     with (folder / "build.log").open("w", encoding="utf-8") as log:
         result = subprocess.run(
@@ -300,12 +299,7 @@ def test_real_report_workbook_and_chart_agree(delivered):
     )
     paragraphs = [p.text for p in document.paragraphs]
     assert CASE["expected_minimum_analysis_interval"] in paragraphs
-    findings = next(table for table in tables if table[0][0] == "Finding ID")
-    assert len(findings) == 2
-    assert findings[1][0] == "CLT-01"
-    assert (
-        "3 properties are set to every report or to under 15 minutes." in findings[1][1]
-    )
+    assert not any(table[0][0] == "Finding ID" for table in tables)
     sidecar = json.loads(
         artifact(delivered, ".chartdata.json").read_text(encoding="utf-8")
     )
@@ -328,7 +322,7 @@ def test_real_report_workbook_and_chart_agree(delivered):
         "frequency": [list(row) for row in frequencies],
         "top10": [[row["name"], row["interval"]] for row in costs["rows"]],
         "chart": {key: data[key] for key in ("score", "barPct", "dist")},
-        "finding_ids": sorted(row[0] for row in findings[1:]),
+        "finding_ids": [],
     }
     (delivered.parent / "delivery-summary.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8"
@@ -358,6 +352,10 @@ def test_real_chart_has_no_script_errors_or_clipped_text(delivered):
             page.set_content(html, wait_until="load")
             page.evaluate("document.fonts.ready")
             page.wait_for_function("window.__RENDERED__ === true")
+            chart_text = " ".join(page.locator("#mount").inner_text().lower().split())
+            assert chart_text.count("this is an informational report.") == 1
+            assert "it does not raise findings." in chart_text
+            assert "findings raised" not in chart_text
             assert not errors, errors
             from chart_layout_checks import TEXT_OUTSIDE_CARD
 

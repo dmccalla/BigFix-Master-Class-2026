@@ -1584,7 +1584,6 @@ def run_loop_pipeline(
     if inputs.get("udp_notifications_file"):
         args += ["--udp-notifications-file", str(inputs["udp_notifications_file"])]
     args += [
-        "--include-automated-findings",
         "--companion-workbook-name",
         f"{prefix}_Client_Loop.xlsx",
     ]

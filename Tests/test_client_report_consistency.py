@@ -31,7 +31,6 @@ def test_client_navigation_and_compact_headers_with_or_without_graphics(
         output,
         loop_offenders=[_offender(9.2, "A site")],
         property_intervals=_summary(tmp_path / "capture"),
-        include_automated_findings=True,
     )
     document = Document(output)
     headings = {
